@@ -3,10 +3,11 @@ const TIER_LABEL = { bronze: "브론즈", silver: "실버", gold: "골드", diam
 const ALL_TYPES = ["불꽃", "물", "풀", "전기", "바위", "얼음", "고스트", "격투", "에스퍼", "드래곤", "비행", "노말"];
 
 const TRAINER_PRESETS = [
-  { id: "red", name: "관동 스타터", types: ["불꽃", "물", "풀", "전기"] },
-  { id: "lance", name: "챔피언 목호", types: ["드래곤", "비행", "불꽃", "물"] },
-  { id: "agatha", name: "사천왕 국화", types: ["고스트", "에스퍼", "격투"] },
-  { id: "lorelei", name: "사천왕 칸나", types: ["얼음", "물", "에스퍼"] }
+  { id: "red", name: "관동 레드", role: "3대 속성·가속 엔진", types: ["불꽃", "물", "풀", "전기"] },
+  { id: "lance", name: "챔피언 목호", role: "고체급·선공 폭딜", types: ["드래곤", "비행", "불꽃", "물"] },
+  { id: "agatha", name: "사천왕 국화", role: "맹독·방해·성장", types: ["고스트", "에스퍼", "격투"] },
+  { id: "lorelei", name: "사천왕 칸나", role: "빙결·방어막 통제", types: ["얼음", "물", "에스퍼"] },
+  { id: "bruno", name: "사천왕 시바", role: "모래바람·근성 반격", types: ["바위", "격투", "노말"] }
 ];
 
 // 희귀 인챈트: 테라스탈은 상점 남발 금지 (고레어 이벤트/보스 드랍 전용)

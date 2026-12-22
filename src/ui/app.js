@@ -4,7 +4,8 @@ let lastTs = 0;
 
 const runState = {
   started: false,
-  trainerName: "관동 스타터",
+  trainerId: "red",
+  trainerName: "관동 레드",
   favTypes: ["불꽃", "물", "풀", "전기"],
   day: 1,
   hourIndex: 0,
@@ -16,7 +17,9 @@ const runState = {
   prestige: 20,
   gold: 12,
   doors: [],
+  doorPicked: false,
   activeDoorIdx: 0,
+  eventClaimed: false,
   shopOffers: [],
   lootVitamins: []
 };
@@ -93,75 +96,30 @@ function unitTooltipHtml(u) {
   `;
 }
 
-function syncScreens() {
-  const starter = document.getElementById("starterScreen");
-  const game = document.getElementById("gameScreen");
-  const hasEnemy = runState.started && battle.enemyBoard.length > 0;
-
-  starter.classList.toggle("hidden", runState.started);
-  game.classList.toggle("hidden", !runState.started);
-
-  document.getElementById("btnStart").classList.toggle("hidden", !hasEnemy || battle.running);
-  document.getElementById("btnPause").classList.toggle("hidden", !battle.running);
-  document.getElementById("btnRecap").classList.toggle("hidden", !runState.started || Object.keys(battle.stats).length === 0);
-  document.getElementById("enemySection").classList.toggle("hidden", !hasEnemy);
-}
-
 function initStarterUI() {
-  const presetWrap = document.getElementById("trainerPresets");
-  presetWrap.innerHTML = "";
+  const wrap = document.getElementById("trainerCardsGrid");
+  wrap.innerHTML = "";
   TRAINER_PRESETS.forEach(p => {
-    const b = document.createElement("button");
-    b.textContent = `${p.name} (${p.types.join("·")})`;
-    b.onclick = () => {
+    const btn = document.createElement("button");
+    btn.className = `trainer-select-card ${runState.trainerId === p.id ? "selected" : ""}`;
+    btn.innerHTML = `
+      <strong>${p.name}</strong>
+      <span class="muted">${p.role}</span>
+      <div class="trainer-types">${p.types.map(t => `<span class="type-pill">${t}</span>`).join("")}</div>
+    `;
+    btn.onclick = () => {
+      runState.trainerId = p.id;
       runState.trainerName = p.name;
       runState.favTypes = [...p.types];
-      syncStarterCheckboxes();
+      initStarterUI();
     };
-    presetWrap.appendChild(b);
+    wrap.appendChild(btn);
   });
-
-  const grid = document.getElementById("starterTypeChecks");
-  grid.innerHTML = "";
-  ALL_TYPES.forEach(t => {
-    const lbl = document.createElement("label");
-    lbl.className = "type-chip";
-    const cb = document.createElement("input");
-    cb.type = "checkbox";
-    cb.value = t;
-    cb.checked = runState.favTypes.includes(t);
-    cb.onchange = () => {
-      const checked = [...grid.querySelectorAll("input:checked")].map(x => x.value);
-      if (checked.length > 4) { cb.checked = false; return; }
-      runState.favTypes = checked;
-      runState.trainerName = "커스텀 트레이너";
-      updateStarterHint();
-    };
-    lbl.appendChild(cb);
-    lbl.appendChild(document.createTextNode(t));
-    grid.appendChild(lbl);
-  });
-  updateStarterHint();
-}
-
-function syncStarterCheckboxes() {
-  document.querySelectorAll("#starterTypeChecks input").forEach(cb => {
-    cb.checked = runState.favTypes.includes(cb.value);
-  });
-  updateStarterHint();
-}
-
-function updateStarterHint() {
-  const n = runState.favTypes.length;
   document.getElementById("starterSelectionHint").textContent =
-    n >= 3 && n <= 4 ? `선택됨 (${n}종): ${runState.favTypes.join(", ")}` : `현재 ${n}종 선택 — 3~4종을 선택해 주세요.`;
+    `선택됨: ${runState.trainerName} (${runState.favTypes.join(" · ")}) · 시작 포켓몬 없음(12G로 상점 출발)`;
 }
 
 function beginRun() {
-  if (runState.favTypes.length < 3 || runState.favTypes.length > 4) {
-    pushLog("주력 타입을 3~4종 선택해 주세요.", "system", "log-sys");
-    return;
-  }
   cancelAnimationFrame(rafId);
   battle.running = false;
   battle.paused = false;
@@ -178,6 +136,7 @@ function beginRun() {
   runState.gold = 12;
   runState.lootVitamins = [];
 
+  // 시작 포켓몬 미지급 (바자르식 빈 보드 + 골드 출발)
   battle.playerBoard = [];
   battle.pcBox = [];
   battle.playerPassives = [];
@@ -188,12 +147,8 @@ function beginRun() {
   battle.logs = [];
   battle.stats = {};
 
-  const starters = CARDS.filter(c => c.startTier === "bronze" && !c.itemSlug && runState.favTypes.includes(c.type));
-  const pickPool = starters.length ? starters : CARDS.filter(c => c.startTier === "bronze" && !c.itemSlug);
-  battle.playerBoard.push(makeUnit(pickPool[0].id, "player", "bronze"));
-  if (pickPool[1]) battle.playerBoard.push(makeUnit(pickPool[1].id, "player", "bronze"));
-
-  generateDoorsForHour();
+  prepareDoorsForHour();
+  pushLog(`${runState.trainerName} 여정 시작! 문을 1개 선택하세요.`, "system", "log-sys");
   renderAll();
 }
 
@@ -226,7 +181,7 @@ function buildPokemonOffers(filterFn, useTrainerWeight) {
   return offers;
 }
 
-function generateDoorsForHour() {
+function prepareDoorsForHour() {
   battle.stats = {};
   battle.lastEventAt = {};
   battle.time = 0;
@@ -234,60 +189,69 @@ function generateDoorsForHour() {
   battle.playerHp = battle.playerMaxHp;
   battle.enemyHp = battle.enemyMaxHp;
   battle.leftoversTimer = 0;
+  battle.enemyBoard = [];
+  battle.enemyPassives = [];
+
+  runState.doorPicked = false;
+  runState.eventClaimed = false;
+  runState.shopOffers = [];
 
   const h = runState.hourIndex;
   if (h === 2) {
     runState.doors = [
-      { id: "pve_easy", title: "야생 포켓몬 무리 (하)", sub: "승리 시 +5G · 도핑약 루트" },
-      { id: "pve_mid", title: "엘리트 트레이너 (중)", sub: "승리 시 +7G · 도핑약 루트" },
-      { id: "pve_boss", title: "전설의 그림자 (상)", sub: "승리 시 +9G · 레전더리/테라 파편" }
+      { id: "pve_easy", kind: "battle", title: "야생 포켓몬 무리 (하)", sub: "승리 시 +5G · 도핑약 루트" },
+      { id: "pve_mid", kind: "battle", title: "엘리트 트레이너 (중)", sub: "승리 시 +7G · 도핑약 루트" },
+      { id: "pve_boss", kind: "battle", title: "전설의 그림자 (상)", sub: "승리 시 +9G · 테라 파편/전설" }
     ];
-    selectDoor(0);
     return;
   }
   if (h === 5) {
     runState.doors = [
-      { id: "pvp", title: `Day ${runState.day} 트레이너 결전 (6시 PvP)`, sub: "상단 [▶ 전투 시작]을 눌러 결투 개시" }
+      { id: "pvp", kind: "battle", title: `Day ${runState.day} 트레이너 결전`, sub: "6시 PvP · 전투 시작" },
+      { id: "pvp_prep", kind: "items", title: "결전 직전 프렌들리숍", sub: "패시브 · 도핑약 보충" },
+      { id: "pvp_event", kind: "event", title: "수련의 제단 이벤트", sub: "EXP +2 또는 +4G" }
     ];
-    selectDoor(0);
     return;
   }
 
   const specPool = [
-    { id: "spec_fire_ice", title: "특화 상점: 불꽃·얼음", sub: "주력 외 화상·빙결 파츠 영입", fn: c => c.type === "불꽃" || c.type === "얼음" },
-    { id: "spec_water_elec", title: "특화 상점: 물·전기", sub: "가속·충전 템포 파츠 영입", fn: c => c.type === "물" || c.type === "전기" },
-    { id: "spec_small", title: "특화 상점: 소형(1칸) & 열매", sub: "1칸 기물과 회복 열매", fn: c => c.size === 1 },
-    { id: "spec_tank", title: "특화 상점: 바위·풀·노말", sub: "방어막·회복·성장 파츠", fn: c => ["바위", "풀", "노말"].includes(c.type) }
+    { id: "spec_fire_ice", kind: "shop", title: "특화 상점: 불꽃·얼음", sub: "화상·빙결 파츠 진열", fn: c => c.type === "불꽃" || c.type === "얼음" },
+    { id: "spec_small", kind: "shop", title: "특화 상점: 소형(1칸) & 열매", sub: "1칸 도구·열매 진열", fn: c => c.size === 1 },
+    { id: "spec_tank", kind: "shop", title: "특화 상점: 바위·풀·노말", sub: "방어막·회복·성장 진열", fn: c => ["바위", "풀", "노말"].includes(c.type) }
   ];
   const spec = specPool[(runState.day + h) % specPool.length];
 
   runState.doors = [
-    { id: "general_shop", title: "일반 포켓몬 상점", sub: `주력(${runState.favTypes.join("·")}) 80% 가중치`, fn: () => true, weight: true },
+    { id: "general_shop", kind: "shop", title: "일반 포켓몬 상점", sub: `${runState.trainerName} 주력 80%`, fn: () => true, weight: true },
     spec,
-    { id: "item_center", title: "프렌들리숍 & 특훈", sub: "트레이너 패시브 · 도핑약", kind: "items" }
+    { id: "event_door", kind: "event", title: "여정 이벤트 (선택형)", sub: "골드 / EXP / 도핑약 중 1택" }
   ];
-  selectDoor(0);
 }
 
-function selectDoor(idx) {
+function enterDoor(idx) {
+  if (runState.doorPicked) {
+    pushLog("이번 시간에는 이미 문을 선택했습니다. 다음 시간으로 넘어가세요.", "system", "log-sys");
+    return;
+  }
+  runState.doorPicked = true;
   runState.activeDoorIdx = idx;
   const door = runState.doors[idx];
   if (!door) return;
 
-  if (door.id.startsWith("pve") || door.id === "pvp") {
+  if (door.kind === "battle") {
     setupEnemyForEncounter(door.id);
     runState.shopOffers = [];
-  } else if (door.kind === "items") {
-    battle.enemyBoard = [];
-    battle.enemyPassives = [];
+  } else if (door.kind === "event") {
+    runState.shopOffers = [];
+  } else if (door.kind === "shop") {
+    const pOffers = PASSIVES.slice().sort(() => Math.random() - 0.5).slice(0, 1).map(p => ({ kind: "passive", passive: p, cost: p.cost }));
+    runState.shopOffers = [...buildPokemonOffers(door.fn || (() => true), !!door.weight), ...pOffers];
+  } else {
     const pOffers = PASSIVES.slice().sort(() => Math.random() - 0.5).slice(0, 2).map(p => ({ kind: "passive", passive: p, cost: p.cost }));
     const vOffers = VITAMINS.slice().sort(() => Math.random() - 0.5).slice(0, 2).map(v => ({ kind: "vitamin", vitamin: v, cost: v.cost }));
     runState.shopOffers = [...pOffers, ...vOffers];
-  } else {
-    battle.enemyBoard = [];
-    battle.enemyPassives = [];
-    runState.shopOffers = buildPokemonOffers(door.fn || (() => true), !!door.weight);
   }
+  pushLog(`[${door.title}] 입장`, "system", "log-sys");
   renderAll();
 }
 
@@ -318,7 +282,7 @@ function gainExp(amt) {
     runState.exp -= 3;
     runState.level += 1;
     runState.candies += 1;
-    pushLog(`레벨 업! Lv.${runState.level} 달성 — 이상한사탕 +1 지급`, "system", "log-sys");
+    pushLog(`레벨 업! Lv.${runState.level} 달성 — 이상한사탕 +1`, "system", "log-sys");
   }
 }
 
@@ -328,9 +292,9 @@ function advanceHour() {
     runState.hourIndex = 0;
     runState.day += 1;
     runState.gold += 6;
-    pushLog(`Day ${runState.day} 시작! 기본 수입 +6G · 보드 슬롯 ${unlockedSlotsForDay(runState.day)}칸 해금`, "system", "log-sys");
+    pushLog(`Day ${runState.day} 시작! +6G · 해금 슬롯 ${unlockedSlotsForDay(runState.day)}칸`, "system", "log-sys");
   }
-  generateDoorsForHour();
+  prepareDoorsForHour();
   renderAll();
 }
 
@@ -352,11 +316,11 @@ function finishRunOutcome() {
       } else {
         const vit = VITAMINS[Math.floor(Math.random() * VITAMINS.length)];
         runState.lootVitamins.push(vit);
-        pushLog(`PvE 승리! +${rewardGold}G · 루트 [${vit.name}] 획득`, "system", "log-sys");
+        pushLog(`PvE 승리! +${rewardGold}G · [${vit.name}] 획득`, "system", "log-sys");
       }
     } else {
       runState.gold += 3;
-      pushLog("PvE 패배 (+3G 위로금)", "system", "log-sys");
+      pushLog("PvE 패배 (+3G)", "system", "log-sys");
     }
     advanceHour();
     return;
@@ -365,20 +329,16 @@ function finishRunOutcome() {
   if (playerWin) {
     runState.wins += 1;
     runState.gold += 8;
-    pushLog(`Day ${runState.day} 트레이너 결전 승리! (+8G, 현재 ${runState.wins}/10승)`, "system", "log-sys");
+    pushLog(`Day ${runState.day} 결전 승리! (+8G, ${runState.wins}/10승)`, "system", "log-sys");
   } else {
     runState.prestige = Math.max(0, runState.prestige - runState.day);
     runState.gold += 5;
     pushLog(`Day ${runState.day} 결전 패배! 프레스티지 -${runState.day} (남은 ${runState.prestige})`, "system", "log-sys");
   }
 
-  if (runState.wins >= 10) {
-    pushLog("10승 달성! 여정 최종 우승을 축하합니다!", "system", "log-sys");
-  } else if (runState.prestige <= 0) {
-    pushLog("프레스티지가 0이 되었습니다. [새 여정]으로 다시 도전하세요.", "system", "log-sys");
-  } else {
-    advanceHour();
-  }
+  if (runState.wins >= 10) pushLog("10승 달성! 여정 우승!", "system", "log-sys");
+  else if (runState.prestige <= 0) pushLog("프레스티지 소진! [새 여정]을 누르세요.", "system", "log-sys");
+  else advanceHour();
 }
 
 function renderDoors() {
@@ -386,9 +346,12 @@ function renderDoors() {
   wrap.innerHTML = "";
   runState.doors.forEach((d, idx) => {
     const btn = document.createElement("button");
-    btn.className = `door-card ${idx === runState.activeDoorIdx ? "active" : ""}`;
+    const isActive = runState.doorPicked && idx === runState.activeDoorIdx;
+    const isUsed = runState.doorPicked && idx !== runState.activeDoorIdx;
+    btn.className = `door-card ${isActive ? "active" : ""} ${isUsed ? "used" : ""}`;
+    btn.disabled = battle.running || runState.doorPicked;
     btn.innerHTML = `<strong>${d.title}</strong><span>${d.sub}</span>`;
-    btn.onclick = () => { if (!battle.running) selectDoor(idx); };
+    btn.onclick = () => enterDoor(idx);
     wrap.appendChild(btn);
   });
 }
@@ -466,7 +429,7 @@ function renderUnitCard(u, area, idx, targetArray) {
 
       const maxCap = area === "player" ? unlockedSlotsForDay(runState.day) : MAX_SLOTS;
       if (dragInfo.area !== area && boardUsed(targetArray) + dragged.size > maxCap) {
-        pushLog(`${area === "player" ? "해금된 보드" : "PC 박스"} 칸이 부족합니다.`, "system", "log-sys");
+        pushLog("칸이 부족합니다.", "system", "log-sys");
         return;
       }
       const [moved] = srcArr.splice(dragInfo.idx, 1);
@@ -478,26 +441,28 @@ function renderUnitCard(u, area, idx, targetArray) {
   return card;
 }
 
+// 10칸 그리드 슬롯을 1번~10번까지 직관적으로 표시
 function renderBoardContainer(elId, board, area, unlockedCap) {
   const el = document.getElementById(elId);
-  el.className = area === "pc" ? "board-grid pc-box-grid" : "board-grid";
+  el.className = area === "pc" ? "board-grid board-slots-10 pc-box-grid" : "board-grid board-slots-10";
   if (area === "player" && battle.playerWeather !== "none") {
     el.classList.add(`weather-${battle.playerWeather}`);
   }
   el.innerHTML = "";
 
+  const used = boardUsed(board);
   board.forEach((u, idx) => el.appendChild(renderUnitCard(u, area, idx, board)));
 
-  const used = boardUsed(board);
-  const free = Math.max(0, unlockedCap - used);
-  if (free > 0) {
-    const empty = document.createElement("div");
-    empty.className = "empty-slot";
-    empty.style.gridColumn = `span ${free}`;
-    empty.textContent = `+ ${free}칸 여유`;
-    empty.addEventListener("dragover", e => e.preventDefault());
-    empty.addEventListener("drop", e => {
+  let slotCursor = used + 1;
+  for (let s = slotCursor; s <= unlockedCap; s++) {
+    const cell = document.createElement("div");
+    cell.className = "slot-cell free";
+    cell.innerHTML = `<span class="slot-num">#${s}</span><span>+ 빈칸</span>`;
+    cell.addEventListener("dragover", e => { e.preventDefault(); cell.classList.add("drop-target"); });
+    cell.addEventListener("dragleave", () => cell.classList.remove("drop-target"));
+    cell.addEventListener("drop", e => {
       e.preventDefault();
+      cell.classList.remove("drop-target");
       if (!dragInfo || (area !== "player" && area !== "pc")) return;
       const srcArr = dragInfo.area === "player" ? battle.playerBoard : battle.pcBox;
       const dragged = srcArr[dragInfo.idx];
@@ -508,16 +473,14 @@ function renderBoardContainer(elId, board, area, unlockedCap) {
       dragInfo = null;
       renderAll();
     });
-    el.appendChild(empty);
+    el.appendChild(cell);
   }
 
-  const locked = MAX_SLOTS - unlockedCap;
-  if (locked > 0) {
-    const lockDiv = document.createElement("div");
-    lockDiv.className = "locked-slot";
-    lockDiv.style.gridColumn = `span ${locked}`;
-    lockDiv.textContent = `잠금 ${locked}칸 (다음 날 해금)`;
-    el.appendChild(lockDiv);
+  for (let s = unlockedCap + 1; s <= MAX_SLOTS; s++) {
+    const cell = document.createElement("div");
+    cell.className = "slot-cell locked";
+    cell.innerHTML = `<span class="slot-num">#${s}</span><span>잠금</span>`;
+    el.appendChild(cell);
   }
 }
 
@@ -641,14 +604,21 @@ function renderPassivesAndLoot() {
 function renderShop() {
   const door = runState.doors[runState.activeDoorIdx];
   const panel = document.getElementById("shopPanel");
-  const isBattleDoor = door && (door.id.startsWith("pve") || door.id === "pvp");
-  panel.classList.toggle("hidden", isBattleDoor);
+  const isBattleDoor = door && door.kind === "battle";
+  const isEventDoor = door && door.kind === "event";
+  const showPanel = runState.doorPicked && !isBattleDoor;
+
+  panel.classList.toggle("hidden", !showPanel);
+  document.getElementById("btnReroll").classList.toggle("hidden", isEventDoor);
+  document.getElementById("btnClaimEvent").classList.toggle("hidden", !isEventDoor || runState.eventClaimed);
   document.getElementById("shopTitle").textContent = door ? door.title : "조우";
-  document.getElementById("encounterDesc").textContent = "카드를 클릭해 구매합니다. (보드 여유 칸이 있으면 자동 배치, 부족 시 PC 박스 보관)";
+  document.getElementById("encounterDesc").textContent = isEventDoor
+    ? "보상 수령을 누르면 골드와 경험치를 얻고 다음 시간으로 넘어갑니다."
+    : "카드를 클릭해 구매합니다. (보드 여유 칸이 있으면 자동 배치, 부족 시 PC 박스 보관)";
 
   const grid = document.getElementById("poolGrid");
   grid.innerHTML = "";
-  if (isBattleDoor) return;
+  if (!showPanel || isEventDoor) return;
 
   runState.shopOffers.forEach((off, idx) => {
     const btn = document.createElement("button");
@@ -668,15 +638,9 @@ function renderShop() {
         if (runState.gold < off.cost) { pushLog("골드가 부족합니다.", "system", "log-sys"); return; }
         const u = makeUnit(off.cardId, "player", off.tier);
         const cap = unlockedSlotsForDay(runState.day);
-        if (boardUsed(battle.playerBoard) + u.size <= cap) {
-          battle.playerBoard.push(u);
-        } else if (boardUsed(battle.pcBox) + u.size <= MAX_SLOTS) {
-          battle.pcBox.push(u);
-        } else {
-          delete battle.stats[u.uid];
-          pushLog("보드와 PC 박스가 모두 가득 찼습니다.", "system", "log-sys");
-          return;
-        }
+        if (boardUsed(battle.playerBoard) + u.size <= cap) battle.playerBoard.push(u);
+        else if (boardUsed(battle.pcBox) + u.size <= MAX_SLOTS) battle.pcBox.push(u);
+        else { delete battle.stats[u.uid]; pushLog("보드와 PC 박스가 가득 찼습니다.", "system", "log-sys"); return; }
         runState.gold -= off.cost;
         runState.shopOffers.splice(idx, 1);
         gainExp(1);
@@ -686,12 +650,8 @@ function renderShop() {
     } else if (off.kind === "passive") {
       const p = off.passive;
       btn.innerHTML = `${dotImgHtml(p.img, p.fallback, p.name)}<strong>${p.name}</strong><span class="muted">트레이너 패시브 · ${off.cost}G</span>`;
-      btn.onmouseenter = e => showTooltip(`<div class="tt-title">${p.name}</div><div class="tt-row">${p.desc}</div>`, e);
-      btn.onmousemove = positionTooltip;
-      btn.onmouseleave = hideTooltip;
       btn.onclick = () => {
-        if (runState.gold < off.cost) { pushLog("골드가 부족합니다.", "system", "log-sys"); return; }
-        if (battle.playerPassives.length >= 4) { pushLog("패시브는 최대 4개까지 장착됩니다.", "system", "log-sys"); return; }
+        if (runState.gold < off.cost || battle.playerPassives.length >= 4) return;
         runState.gold -= off.cost;
         battle.playerPassives.push(p.id);
         if (runState.day >= 3) {
@@ -708,11 +668,10 @@ function renderShop() {
       const fb = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${v.itemSlug}.png`;
       btn.innerHTML = `${dotImgHtml(img, fb, v.name)}<strong>${v.name}</strong><span class="muted">${v.label} · ${off.cost}G</span>`;
       btn.onclick = () => {
-        if (runState.gold < off.cost) { pushLog("골드가 부족합니다.", "system", "log-sys"); return; }
+        if (runState.gold < off.cost) return;
         runState.gold -= off.cost;
         runState.lootVitamins.push(v);
         runState.shopOffers.splice(idx, 1);
-        pushLog(`${v.name} 구매 완료 (도핑약 주머니에서 적용)`, "system", "log-sys");
         renderAll();
       };
     }
@@ -731,6 +690,19 @@ function renderLog() {
     .join("");
 }
 
+function syncScreens() {
+  const starter = document.getElementById("starterScreen");
+  const game = document.getElementById("gameScreen");
+  const hasEnemy = runState.started && runState.doorPicked && battle.enemyBoard.length > 0;
+
+  starter.classList.toggle("hidden", runState.started);
+  game.classList.toggle("hidden", !runState.started);
+  document.getElementById("btnStart").classList.toggle("hidden", !hasEnemy || battle.running);
+  document.getElementById("btnPause").classList.toggle("hidden", !battle.running);
+  document.getElementById("btnRecap").classList.toggle("hidden", !runState.started || Object.keys(battle.stats).length === 0);
+  document.getElementById("enemySection").classList.toggle("hidden", !hasEnemy);
+}
+
 function renderAll() {
   syncScreens();
   if (!runState.started) return;
@@ -738,9 +710,7 @@ function renderAll() {
   const cap = unlockedSlotsForDay(runState.day);
   renderDoors();
   renderBoardContainer("playerGrid", battle.playerBoard, "player", cap);
-  if (battle.enemyBoard.length > 0) {
-    renderBoardContainer("enemyGrid", battle.enemyBoard, "enemy", MAX_SLOTS);
-  }
+  if (battle.enemyBoard.length > 0) renderBoardContainer("enemyGrid", battle.enemyBoard, "enemy", MAX_SLOTS);
   renderBoardContainer("pcBoxGrid", battle.pcBox, "pc", MAX_SLOTS);
   renderPassivesAndLoot();
   renderShop();
@@ -768,7 +738,9 @@ function renderAll() {
   document.getElementById("timerText").textContent = `${battle.time.toFixed(1)}s`;
   const wLabel = { none: "없음 (Day 3+ 해금)", sun: "쾌청", rain: "비", sand: "모래바람", snow: "눈" }[battle.playerWeather];
   document.getElementById("weatherText").textContent = battle.playerWeatherLeft > 0 ? `${wLabel} (${battle.playerWeatherLeft.toFixed(1)}s)` : wLabel;
-  document.getElementById("statusBanner").textContent = battle.running ? (battle.paused ? "일시정지" : "전투 중") : (battle.enemyBoard.length ? "전투 대기" : "조우 선택 중");
+  document.getElementById("statusBanner").textContent = battle.running
+    ? (battle.paused ? "일시정지" : "전투 중")
+    : (runState.doorPicked ? (battle.enemyBoard.length ? "전투 대기" : "조우 진행 중") : "문을 선택하세요");
   document.getElementById("riftBadge").classList.toggle("hidden", !battle.riftActive);
   document.querySelector(".arena-card").classList.toggle("rift-active", battle.riftActive);
 }
@@ -803,52 +775,47 @@ function loop(ts) {
 }
 
 document.getElementById("btnBeginRun").onclick = beginRun;
-document.getElementById("btnChangeTrainer").onclick = () => {
-  if (battle.running) return;
-  runState.started = false;
-  renderAll();
-};
+document.getElementById("btnChangeTrainer").onclick = () => { if (!battle.running) { runState.started = false; renderAll(); } };
 document.getElementById("btnStart").onclick = () => {
   if (battle.running || !battle.enemyBoard.length) return;
-  battle.running = true;
-  battle.paused = false;
-  lastTs = 0;
-  renderAll();
-  rafId = requestAnimationFrame(loop);
+  battle.running = true; battle.paused = false; lastTs = 0;
+  renderAll(); rafId = requestAnimationFrame(loop);
 };
 document.getElementById("btnPause").onclick = () => { battle.paused = !battle.paused; renderAll(); };
-document.getElementById("btnReset").onclick = () => {
-  cancelAnimationFrame(rafId);
-  battle.running = false;
-  runState.started = false;
-  renderAll();
-};
+document.getElementById("btnReset").onclick = () => { cancelAnimationFrame(rafId); battle.running = false; runState.started = false; renderAll(); };
 document.getElementById("btnRecap").onclick = openRecap;
 document.getElementById("btnClearLog").onclick = () => { battle.logs = []; renderLog(); };
-document.querySelectorAll("#logFilters input[type=checkbox]").forEach(cb => {
-  cb.onchange = renderLog;
-});
+document.querySelectorAll("#logFilters input[type=checkbox]").forEach(cb => { cb.onchange = renderLog; });
 document.getElementById("btnReroll").onclick = () => {
-  if (battle.running) return;
-  if (runState.gold < 2) { pushLog("리롤 골드(2G)가 부족합니다.", "system", "log-sys"); return; }
+  if (battle.running || runState.gold < 2) return;
   runState.gold -= 2;
-  selectDoor(runState.activeDoorIdx);
+  const door = runState.doors[runState.activeDoorIdx];
+  if (door?.kind === "shop") {
+    const pOffers = PASSIVES.slice().sort(() => Math.random() - 0.5).slice(0, 1).map(p => ({ kind: "passive", passive: p, cost: p.cost }));
+    runState.shopOffers = [...buildPokemonOffers(door.fn || (() => true), !!door.weight), ...pOffers];
+  }
+  renderAll();
+};
+document.getElementById("btnClaimEvent").onclick = () => {
+  if (runState.eventClaimed) return;
+  runState.eventClaimed = true;
+  runState.gold += 4;
+  gainExp(2);
+  pushLog("이벤트 보상: +4G · EXP +2", "system", "log-sys");
+  advanceHour();
 };
 document.getElementById("btnSkipEncounter").onclick = () => {
   if (battle.running) return;
   const door = runState.doors[runState.activeDoorIdx];
-  if (door && door.id === "pvp") {
-    pushLog("6시 트레이너 결전은 [▶ 전투 시작]으로 치러야 합니다.", "system", "log-sys");
+  if (runState.doorPicked && door?.kind === "battle") {
+    pushLog("전투 조우는 [▶ 전투 시작]으로 진행하세요.", "system", "log-sys");
     return;
   }
   advanceHour();
 };
 document.getElementById("btnCandy").onclick = () => {
   const sel = getSelectedUnit();
-  if (!sel || !sel.u || (sel.area !== "player" && sel.area !== "pc")) {
-    pushLog("먼저 진화시킬 내 기물을 클릭하세요.", "system", "log-sys");
-    return;
-  }
+  if (!sel || !sel.u || (sel.area !== "player" && sel.area !== "pc")) return;
   if (runState.candies > 0 && evolveUnit(sel.u)) {
     runState.candies -= 1;
     pushLog(`이상한사탕 사용! → ${sel.u.name} (${TIER_LABEL[sel.u.tier]})`, "system", "log-sys");

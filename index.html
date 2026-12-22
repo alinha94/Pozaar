@@ -28,26 +28,27 @@
   </header>
 
   <main class="container">
-    <!-- 1단계: 트레이너 & 주력 타입 선택 (단독 화면) -->
+    <!-- 1단계: 트레이너(속성 묶음) 선택 -->
     <section id="starterScreen" class="panel starter-card">
       <div class="panel-head">
-        <h2>1단계 · 트레이너 &amp; 주력 타입 선택 (3~4종)</h2>
-        <span class="muted">일반 상점 주력 타입 가중치 80% / 타 타입 20%</span>
+        <h2>1단계 · 트레이너 선택</h2>
+        <span class="muted">시작 포켓몬 없음 · 상점 주력 타입 가중치 적용</span>
       </div>
-      <div class="trainer-presets" id="trainerPresets"></div>
-      <div class="type-select-grid" id="starterTypeChecks"></div>
+      <div id="trainerCardsGrid" class="trainer-cards-grid"></div>
       <div class="starter-footer">
-        <span id="starterSelectionHint" class="muted">타입 3~4종을 선택하세요.</span>
+        <span id="starterSelectionHint" class="muted">트레이너를 선택하세요.</span>
         <button id="btnBeginRun" class="primary">여정 출발하기</button>
       </div>
     </section>
 
-    <!-- 2단계: 본 게임 화면 (여정 출발 후에만 표시) -->
+    <!-- 2단계: 본 게임 화면 -->
     <div id="gameScreen" class="game-stack hidden">
-      <section class="arena-card">
+      <section class="arena-card" id="arenaCard">
+        <canvas id="fxCanvas" class="fx-canvas"></canvas>
+
         <div class="run-hud">
           <div class="hud-left">
-            <span class="hud-pill">트레이너 <strong id="trainerNameText">관동 스타터</strong></span>
+            <span class="hud-pill">트레이너 <strong id="trainerNameText">-</strong></span>
             <span class="hud-pill">Day <strong id="dayText">1</strong> · <strong id="hourText">1시 조우</strong></span>
             <span class="hud-pill">Lv.<strong id="levelText">1</strong> (EXP <strong id="expText">0/3</strong>)</span>
             <span class="hud-pill">승리 <strong id="winsText">0</strong> / 10</span>
@@ -60,52 +61,54 @@
           </div>
         </div>
 
-        <!-- 바자르식 3갈래 조우(Door) 선택 바 -->
+        <!-- 바자르식 3갈래 문(Door) 선택: 하나를 고르기 전에는 상점/전투가 잠김 -->
         <div id="encounterBar" class="encounter-bar"></div>
 
-        <!-- 트레이너 패시브 바 (최대 4칸) -->
         <div class="passive-row">
           <div><strong>내 패시브:</strong> <span id="playerPassives"></span></div>
           <div><strong>상대 패시브:</strong> <span id="enemyPassives"></span></div>
         </div>
 
-        <!-- 전투 페이즈에서만 상대 보드 표시 -->
         <div id="enemySection" class="hidden">
           <div class="side-header">
             <span id="enemyTitle">상대 보드</span>
-            <strong id="enemyHpText">HP 1200 / 1200</strong>
+            <div class="hp-inline">
+              <div class="hp-bar-wrap"><div id="enemyHpBar" class="hp-bar-fill enemy" style="width:100%"></div></div>
+              <strong id="enemyHpText">HP 1200 / 1200</strong>
+            </div>
           </div>
           <div id="enemyGrid" class="board-grid" data-side="enemy"></div>
         </div>
 
-        <!-- 날씨 & 타이머 (전투 중일 때만 타이머/균열 강조) -->
         <div class="status-strip">
           <div>날씨: <strong id="weatherText">없음</strong></div>
           <div>시간: <strong id="timerText">0.0s</strong> <span id="riftBadge" class="rift hidden">시공의 균열</span></div>
-          <div>상태: <strong id="statusBanner">조우 선택 중</strong></div>
+          <div>상태: <strong id="statusBanner">문을 선택하세요</strong></div>
         </div>
 
-        <!-- 내 보드 (10칸 중앙 정렬, Day별 해금 슬롯) -->
         <div class="side-header">
-          <span>내 보드 (<span id="unlockedSlotsText">6</span>/10칸 해금 · 드래그 배치 · 동일 카드 겹쳐서 합성 진화)</span>
-          <strong id="playerHpText">HP 1200 / 1200</strong>
+          <span>내 보드 (<strong id="unlockedSlotsText">6</strong>/10칸 해금 · 드래그 배치 · 동일 카드 겹쳐서 합성 진화)</span>
+          <div class="hp-inline">
+            <div class="hp-bar-wrap"><div id="playerHpBar" class="hp-bar-fill player" style="width:100%"></div></div>
+            <strong id="playerHpText">HP 1200 / 1200</strong>
+          </div>
         </div>
-        <div id="playerGrid" class="board-grid" data-side="player"></div>
+        <div id="playerGrid" class="board-grid board-slots-10" data-side="player"></div>
 
-        <!-- PC 박스 (보관함 10칸) -->
         <div class="side-header" style="margin-top:10px;">
           <span>PC 박스 (보관함 · 클릭 또는 드래그로 보드 ↔ 박스 이동 · 도핑약 적용)</span>
           <span class="muted" id="pcBoxCount">0 / 10칸</span>
         </div>
-        <div id="pcBoxGrid" class="board-grid pc-box-grid"></div>
+        <div id="pcBoxGrid" class="board-grid board-slots-10 pc-box-grid"></div>
       </section>
 
-      <!-- 조우 상점 / 이벤트 / 루트 패널 -->
-      <section id="shopPanel" class="panel">
+      <!-- 선택한 문을 연 뒤에만 활성화되는 조우 패널 -->
+      <section id="shopPanel" class="panel hidden">
         <div class="panel-head">
-          <h2 id="shopTitle">일반 포켓몬 상점</h2>
+          <h2 id="shopTitle">조우</h2>
           <div class="filter-bar">
-            <button id="btnReroll">리롤 (2G)</button>
+            <button id="btnReroll" class="hidden">리롤 (2G)</button>
+            <button id="btnClaimEvent" class="primary hidden">보상 수령</button>
             <button id="btnSkipEncounter">다음 시간으로</button>
           </div>
         </div>
@@ -113,7 +116,6 @@
         <div id="poolGrid" class="pool-grid"></div>
       </section>
 
-      <!-- 하단 기물 조작 & 트레이너 패시브 -->
       <section class="split-grid">
         <section class="panel">
           <div class="panel-head">
@@ -133,7 +135,6 @@
         </section>
       </section>
 
-      <!-- 선택적 필터링 전투 로그 -->
       <section class="panel">
         <div class="panel-head">
           <h2>전투 로그 (필터 선택)</h2>
@@ -161,6 +162,7 @@
 
   <script src="src/data/cards.js"></script>
   <script src="src/engine/battle.js"></script>
+  <script src="src/fx/canvasFx.js"></script>
   <script src="src/ui/app.js"></script>
 </body>
 </html>

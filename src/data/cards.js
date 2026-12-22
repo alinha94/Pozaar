@@ -9,14 +9,14 @@ const TRAINER_PRESETS = [
   { id: "lorelei", name: "사천왕 칸나", types: ["얼음", "물", "에스퍼"] }
 ];
 
+// 희귀 인챈트: 테라스탈은 상점 남발 금지 (고레어 이벤트/보스 드랍 전용)
 const TERA_TYPES = [
   { id: "none", label: "없음" },
   { id: "fire", label: "불꽃 (+20% 화상)" },
   { id: "poison", label: "독 (+15% 맹독)" },
   { id: "steel", label: "강철 (+40% 방어)" },
   { id: "fighting", label: "격투 (+50% 급소)" },
-  { id: "ghost", label: "고스트 (방해 면역)" },
-  { id: "stellar", label: "스텔라 (+1 연속발동)" }
+  { id: "ghost", label: "고스트 (방해 면역)" }
 ];
 
 const PASSIVES = [
@@ -36,7 +36,7 @@ const VITAMINS = [
   { id: "dire_hit", name: "크리티컬커터", cost: 3, itemSlug: "dire-hit", stat: "crit", val: 0.05, label: "급소 +5% 영구" }
 ];
 
-// 하이브리드 시작 티어(startTier) + 진화 단계별 이름/도트
+// 하이브리드 티어: 거다이맥스/테라스탈 남발 금지 (3단 진화→메가/이로치, 2단→강화/이로치, 레전더리=보스 드랍 전용)
 const CARDS = [
   {
     id: "charmander", startTier: "bronze", type: "불꽃", size: 2, cd: 3.4, dmg: 65, burn: 16, crit: 0.14, rankType: "none", cond: "화상 부여 시 충전 +0.3s",
@@ -44,7 +44,7 @@ const CARDS = [
       bronze: { name: "파이리", dexId: 4, slug: "charmander" },
       silver: { name: "리자드", dexId: 5, slug: "charmeleon" },
       gold: { name: "리자몽", dexId: 6, slug: "charizard" },
-      diamond: { name: "메가리자몽", dexId: 6, slug: "charizard" }
+      diamond: { name: "리자몽(이로치)", dexId: 6, slug: "charizard" }
     }
   },
   {
@@ -53,7 +53,7 @@ const CARDS = [
       bronze: { name: "꼬부기", dexId: 7, slug: "squirtle" },
       silver: { name: "어니부기", dexId: 8, slug: "wartortle" },
       gold: { name: "거북왕", dexId: 9, slug: "blastoise" },
-      diamond: { name: "메가거북왕", dexId: 9, slug: "blastoise" }
+      diamond: { name: "거북왕(이로치)", dexId: 9, slug: "blastoise" }
     }
   },
   {
@@ -62,7 +62,7 @@ const CARDS = [
       bronze: { name: "이상해씨", dexId: 1, slug: "bulbasaur" },
       silver: { name: "이상해풀", dexId: 2, slug: "ivysaur" },
       gold: { name: "이상해꽃", dexId: 3, slug: "venusaur" },
-      diamond: { name: "메가이상해꽃", dexId: 3, slug: "venusaur" }
+      diamond: { name: "이상해꽃(이로치)", dexId: 3, slug: "venusaur" }
     }
   },
   {
@@ -89,7 +89,7 @@ const CARDS = [
       bronze: { name: "구구", dexId: 16, slug: "pidgey" },
       silver: { name: "피죤", dexId: 17, slug: "pidgeotto" },
       gold: { name: "피죤투", dexId: 18, slug: "pidgeot" },
-      diamond: { name: "메가피죤투", dexId: 18, slug: "pidgeot" }
+      diamond: { name: "피죤투(이로치)", dexId: 18, slug: "pidgeot" }
     }
   },
   {
@@ -98,7 +98,7 @@ const CARDS = [
       bronze: { name: "고오스", dexId: 92, slug: "gastly" },
       silver: { name: "고우스트", dexId: 93, slug: "haunter" },
       gold: { name: "팬텀", dexId: 94, slug: "gengar" },
-      diamond: { name: "메가팬텀", dexId: 94, slug: "gengar" }
+      diamond: { name: "팬텀(이로치)", dexId: 94, slug: "gengar" }
     }
   },
   {
@@ -116,7 +116,7 @@ const CARDS = [
       bronze: { name: "캐이시", dexId: 63, slug: "abra" },
       silver: { name: "윤겔라", dexId: 64, slug: "kadabra" },
       gold: { name: "후딘", dexId: 65, slug: "alakazam" },
-      diamond: { name: "메가후딘", dexId: 65, slug: "alakazam" }
+      diamond: { name: "후딘(이로치)", dexId: 65, slug: "alakazam" }
     }
   },
   {
@@ -132,7 +132,7 @@ const CARDS = [
     stages: {
       silver: { name: "잉어킹", dexId: 129, slug: "magikarp" },
       gold: { name: "갸라도스", dexId: 130, slug: "gyarados" },
-      diamond: { name: "메가갸라도스", dexId: 130, slug: "gyarados" }
+      diamond: { name: "갸라도스(이로치)", dexId: 130, slug: "gyarados" }
     }
   },
   {
@@ -140,7 +140,7 @@ const CARDS = [
     stages: {
       silver: { name: "롱스톤", dexId: 95, slug: "onix" },
       gold: { name: "강철톤", dexId: 208, slug: "steelix" },
-      diamond: { name: "메가강철톤", dexId: 208, slug: "steelix" }
+      diamond: { name: "강철톤(이로치)", dexId: 208, slug: "steelix" }
     }
   },
   {
@@ -163,7 +163,7 @@ const CARDS = [
     id: "lapras", startTier: "gold", type: "얼음", size: 2, cd: 4.0, dmg: 76, freeze: 1.1, crit: 0.12, cond: "빙결 유발 시 충전 +0.8s",
     stages: {
       gold: { name: "라프라스", dexId: 131, slug: "lapras" },
-      diamond: { name: "거다이 라프라스", dexId: 131, slug: "lapras" }
+      diamond: { name: "라프라스(이로치)", dexId: 131, slug: "lapras" }
     }
   },
   {
@@ -176,11 +176,11 @@ const CARDS = [
   },
   {
     id: "sitrus_berry", startTier: "bronze", type: "열매", size: 1, cd: 5.0, heal: 180, ammo: 1, crit: 0.05, itemSlug: "sitrus-berry",
-    stages: { bronze: { name: "자뭉열매" }, silver: { name: "자뭉열매+" }, gold: { name: "자뭉열매++" }, diamond: { name: "특제 자뭉열매" } }
+    stages: { bronze: { name: "자뭉열매" }, silver: { name: "자뭉열매+" }, gold: { name: "자뭉열매++" }, diamond: { name: "자뭉열매(특제)" } }
   },
   {
     id: "lum_berry", startTier: "bronze", type: "열매", size: 1, cd: 4.8, heal: 110, ammo: 1, crit: 0.05, cleanse: true, itemSlug: "lum-berry",
-    stages: { bronze: { name: "리샘열매" }, silver: { name: "리샘열매+" }, gold: { name: "리샘열매++" }, diamond: { name: "특제 리샘열매" } }
+    stages: { bronze: { name: "리샘열매" }, silver: { name: "리샘열매+" }, gold: { name: "리샘열매++" }, diamond: { name: "리샘열매(특제)" } }
   }
 ];
 

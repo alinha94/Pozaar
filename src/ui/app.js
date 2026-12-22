@@ -7,10 +7,11 @@ const runState = {
   trainerName: "관동 스타터",
   favTypes: ["불꽃", "물", "풀", "전기"],
   day: 1,
-  hourIndex: 0, // 0..4 조우/정비, 5 = 6시 트레이너 PvP
+  hourIndex: 0,
   level: 1,
   exp: 0,
   candies: 0,
+  teraShards: 0,
   wins: 0,
   prestige: 20,
   gold: 12,
@@ -23,7 +24,7 @@ const runState = {
 const HOURS = ["1시 조우", "2시 조우", "3시 야생 PvE", "4시 조우", "5시 정비", "6시 트레이너 PvP"];
 
 function unlockedSlotsForDay(day) {
-  return Math.min(10, 5 + day); // Day 1: 6칸 -> Day 5+: 10칸
+  return Math.min(10, 5 + day);
 }
 
 const tooltipEl = (() => {
@@ -86,12 +87,26 @@ function unitTooltipHtml(u) {
     </div>
     <div class="tt-row">피해 ${totalDmg} · 방어막 ${totalShield} · 회복 ${totalHeal} · 급소 ${Math.round(u.crit * 100)}%</div>
     ${extraParts.length ? `<div class="tt-row">${extraParts.join(" · ")}</div>` : ""}
-    <div class="tt-row">테라스탈: ${teraLabel}${u.ammo !== null ? ` · 탄약 ${u.ammo}` : ""}</div>
+    ${u.tera !== "none" ? `<div class="tt-row">테라스탈: ${teraLabel}</div>` : ""}
+    ${u.ammo !== null ? `<div class="tt-row">탄약 ${u.ammo}</div>` : ""}
     ${u.cond ? `<div class="tt-cond">[조건부] ${u.cond}</div>` : ""}
   `;
 }
 
-// --- 트레이너 선택 화면 ---
+function syncScreens() {
+  const starter = document.getElementById("starterScreen");
+  const game = document.getElementById("gameScreen");
+  const hasEnemy = runState.started && battle.enemyBoard.length > 0;
+
+  starter.classList.toggle("hidden", runState.started);
+  game.classList.toggle("hidden", !runState.started);
+
+  document.getElementById("btnStart").classList.toggle("hidden", !hasEnemy || battle.running);
+  document.getElementById("btnPause").classList.toggle("hidden", !battle.running);
+  document.getElementById("btnRecap").classList.toggle("hidden", !runState.started || Object.keys(battle.stats).length === 0);
+  document.getElementById("enemySection").classList.toggle("hidden", !hasEnemy);
+}
+
 function initStarterUI() {
   const presetWrap = document.getElementById("trainerPresets");
   presetWrap.innerHTML = "";
@@ -147,12 +162,17 @@ function beginRun() {
     pushLog("주력 타입을 3~4종 선택해 주세요.", "system", "log-sys");
     return;
   }
+  cancelAnimationFrame(rafId);
+  battle.running = false;
+  battle.paused = false;
+
   runState.started = true;
   runState.day = 1;
   runState.hourIndex = 0;
   runState.level = 1;
   runState.exp = 0;
   runState.candies = 0;
+  runState.teraShards = 0;
   runState.wins = 0;
   runState.prestige = 20;
   runState.gold = 12;
@@ -161,21 +181,22 @@ function beginRun() {
   battle.playerBoard = [];
   battle.pcBox = [];
   battle.playerPassives = [];
+  battle.enemyPassives = [];
+  battle.enemyBoard = [];
   battle.playerWeather = "none";
   battle.playerWeatherLeft = 0;
+  battle.logs = [];
+  battle.stats = {};
 
-  // 주력 타입 기반 스타터 2마리 지급
   const starters = CARDS.filter(c => c.startTier === "bronze" && !c.itemSlug && runState.favTypes.includes(c.type));
   const pickPool = starters.length ? starters : CARDS.filter(c => c.startTier === "bronze" && !c.itemSlug);
   battle.playerBoard.push(makeUnit(pickPool[0].id, "player", "bronze"));
   if (pickPool[1]) battle.playerBoard.push(makeUnit(pickPool[1].id, "player", "bronze"));
 
-  document.getElementById("starterOverlay").classList.add("hidden");
   generateDoorsForHour();
   renderAll();
 }
 
-// --- Day별 티어 확률 & 가중치 상점 ---
 function rollShopTier(day) {
   const r = Math.random();
   if (day <= 2) return r < 0.8 ? "bronze" : "silver";
@@ -216,29 +237,26 @@ function generateDoorsForHour() {
 
   const h = runState.hourIndex;
   if (h === 2) {
-    // 3시 야생 PvE 보스/트레이너 조우
     runState.doors = [
       { id: "pve_easy", title: "야생 포켓몬 무리 (하)", sub: "승리 시 +5G · 도핑약 루트" },
-      { id: "pve_mid", title: "엘리트 트레이너 (중)", sub: "승리 시 +7G · 테라스탈 조각" },
-      { id: "pve_boss", title: "전설의 그림자 (상)", sub: "승리 시 +9G · 레전더리 기물 드랍" }
+      { id: "pve_mid", title: "엘리트 트레이너 (중)", sub: "승리 시 +7G · 도핑약 루트" },
+      { id: "pve_boss", title: "전설의 그림자 (상)", sub: "승리 시 +9G · 레전더리/테라 파편" }
     ];
     selectDoor(0);
     return;
   }
   if (h === 5) {
-    // 6시 일일 트레이너 PvP 결전
     runState.doors = [
-      { id: "pvp", title: `Day ${runState.day} 트레이너 결전 (6시 PvP)`, sub: "상단 ▶ 전투 시작을 눌러 결투 개시" }
+      { id: "pvp", title: `Day ${runState.day} 트레이너 결전 (6시 PvP)`, sub: "상단 [▶ 전투 시작]을 눌러 결투 개시" }
     ];
     selectDoor(0);
     return;
   }
 
-  // 일반 조우 시간 (1시, 2시, 4시, 5시): 바자르식 3갈래 문
   const specPool = [
-    { id: "spec_fire_ice", title: "특화 상점: 불꽃·얼음", sub: "주력 타입 외 화상·빙결 파츠 영입", fn: c => c.type === "불꽃" || c.type === "얼음" },
+    { id: "spec_fire_ice", title: "특화 상점: 불꽃·얼음", sub: "주력 외 화상·빙결 파츠 영입", fn: c => c.type === "불꽃" || c.type === "얼음" },
     { id: "spec_water_elec", title: "특화 상점: 물·전기", sub: "가속·충전 템포 파츠 영입", fn: c => c.type === "물" || c.type === "전기" },
-    { id: "spec_small", title: "특화 상점: 소형(1칸) & 열매", sub: "1칸 핵심 기물과 회복 열매", fn: c => c.size === 1 },
+    { id: "spec_small", title: "특화 상점: 소형(1칸) & 열매", sub: "1칸 기물과 회복 열매", fn: c => c.size === 1 },
     { id: "spec_tank", title: "특화 상점: 바위·풀·노말", sub: "방어막·회복·성장 파츠", fn: c => ["바위", "풀", "노말"].includes(c.type) }
   ];
   const spec = specPool[(runState.day + h) % specPool.length];
@@ -246,7 +264,7 @@ function generateDoorsForHour() {
   runState.doors = [
     { id: "general_shop", title: "일반 포켓몬 상점", sub: `주력(${runState.favTypes.join("·")}) 80% 가중치`, fn: () => true, weight: true },
     spec,
-    { id: "item_center", title: "프렌들리숍 & 특훈", sub: "트레이너 패시브 · 도핑약 · 테라스탈", kind: "items" }
+    { id: "item_center", title: "프렌들리숍 & 특훈", sub: "트레이너 패시브 · 도핑약", kind: "items" }
   ];
   selectDoor(0);
 }
@@ -264,8 +282,7 @@ function selectDoor(idx) {
     battle.enemyPassives = [];
     const pOffers = PASSIVES.slice().sort(() => Math.random() - 0.5).slice(0, 2).map(p => ({ kind: "passive", passive: p, cost: p.cost }));
     const vOffers = VITAMINS.slice().sort(() => Math.random() - 0.5).slice(0, 2).map(v => ({ kind: "vitamin", vitamin: v, cost: v.cost }));
-    const teraPick = TERA_TYPES.filter(t => t.id !== "none")[Math.floor(Math.random() * 6)];
-    runState.shopOffers = [...pOffers, ...vOffers, { kind: "tera", tera: teraPick, cost: 4 }];
+    runState.shopOffers = [...pOffers, ...vOffers];
   } else {
     battle.enemyBoard = [];
     battle.enemyPassives = [];
@@ -326,13 +343,16 @@ function finishRunOutcome() {
     if (playerWin) {
       const rewardGold = door.id === "pve_boss" ? 9 : door.id === "pve_mid" ? 7 : 5;
       runState.gold += rewardGold;
-      if (door.id === "pve_boss" && boardUsed(battle.pcBox) + 2 <= MAX_SLOTS) {
-        battle.pcBox.push(makeUnit("articuno", "player", "legendary"));
-        pushLog(`PvE 보스 승리! +${rewardGold}G 및 레전더리 프리져가 PC 박스에 합류했습니다.`, "system", "log-sys");
+      if (door.id === "pve_boss") {
+        runState.teraShards += 1;
+        if (boardUsed(battle.pcBox) + 2 <= MAX_SLOTS) {
+          battle.pcBox.push(makeUnit("articuno", "player", "legendary"));
+          pushLog(`PvE 보스 승리! +${rewardGold}G · 테라 파편 +1 · 프리져 PC 합류`, "system", "log-sys");
+        }
       } else {
         const vit = VITAMINS[Math.floor(Math.random() * VITAMINS.length)];
         runState.lootVitamins.push(vit);
-        pushLog(`PvE 승리! +${rewardGold}G 및 루트 아이템 [${vit.name}] 획득!`, "system", "log-sys");
+        pushLog(`PvE 승리! +${rewardGold}G · 루트 [${vit.name}] 획득`, "system", "log-sys");
       }
     } else {
       runState.gold += 3;
@@ -355,13 +375,12 @@ function finishRunOutcome() {
   if (runState.wins >= 10) {
     pushLog("10승 달성! 여정 최종 우승을 축하합니다!", "system", "log-sys");
   } else if (runState.prestige <= 0) {
-    pushLog("프레스티지가 0이 되었습니다. 상단 [새 여정]으로 다시 도전하세요.", "system", "log-sys");
+    pushLog("프레스티지가 0이 되었습니다. [새 여정]으로 다시 도전하세요.", "system", "log-sys");
   } else {
     advanceHour();
   }
 }
 
-// --- 렌더링 ---
 function renderDoors() {
   const wrap = document.getElementById("encounterBar");
   wrap.innerHTML = "";
@@ -437,7 +456,6 @@ function renderUnitCard(u, area, idx, targetArray) {
       const dragged = srcArr[dragInfo.idx];
       if (!dragged || (dragInfo.area === area && dragInfo.idx === idx)) return;
 
-      // 동일 기물 + 동일 티어 겹쳐서 합성 진화
       if (dragged.cardId === u.cardId && dragged.tier === u.tier && evolveUnit(u)) {
         srcArr.splice(dragInfo.idx, 1);
         dragInfo = null;
@@ -446,7 +464,6 @@ function renderUnitCard(u, area, idx, targetArray) {
         return;
       }
 
-      // 영역 내 또는 보드 ↔ PC박스 이동
       const maxCap = area === "player" ? unlockedSlotsForDay(runState.day) : MAX_SLOTS;
       if (dragInfo.area !== area && boardUsed(targetArray) + dragged.size > maxCap) {
         pushLog(`${area === "player" ? "해금된 보드" : "PC 박스"} 칸이 부족합니다.`, "system", "log-sys");
@@ -499,7 +516,7 @@ function renderBoardContainer(elId, board, area, unlockedCap) {
     const lockDiv = document.createElement("div");
     lockDiv.className = "locked-slot";
     lockDiv.style.gridColumn = `span ${locked}`;
-    lockDiv.textContent = `🔒 ${locked}칸 (다음 날 해금)`;
+    lockDiv.textContent = `잠금 ${locked}칸 (다음 날 해금)`;
     el.appendChild(lockDiv);
   }
 }
@@ -528,7 +545,8 @@ function renderInspector() {
     ${editable ? `
       <div class="inspector-actions">
         <button id="actSwapArea">${area === "player" ? "PC박스로 이동" : "보드로 출전"}</button>
-        <button id="actCandy" ${runState.candies <= 0 ? "disabled" : ""}>🍬 이상한사탕 진화 (${runState.candies})</button>
+        <button id="actCandy" ${runState.candies <= 0 ? "disabled" : ""}>이상한사탕 진화 (${runState.candies})</button>
+        <button id="actTeraShard" ${runState.teraShards <= 0 ? "disabled" : ""}>희귀 테라스탈 부여 (${runState.teraShards})</button>
         <button id="actSell">판매 (+${sellPrice}G)</button>
       </div>
     ` : ""}
@@ -550,6 +568,15 @@ function renderInspector() {
         pushLog(`이상한사탕 사용! → ${u.name} (${TIER_LABEL[u.tier]})`, "system", "log-sys");
         renderAll();
       }
+    };
+    document.getElementById("actTeraShard").onclick = () => {
+      if (runState.teraShards <= 0) return;
+      const pool = TERA_TYPES.filter(t => t.id !== "none");
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      u.tera = pick.id;
+      runState.teraShards -= 1;
+      pushLog(`희귀 테라스탈 부여! ${u.name} → ${pick.label}`, "system", "log-sys");
+      renderAll();
     };
     document.getElementById("actSell").onclick = () => {
       arr.splice(idx, 1);
@@ -615,10 +642,9 @@ function renderShop() {
   const door = runState.doors[runState.activeDoorIdx];
   const panel = document.getElementById("shopPanel");
   const isBattleDoor = door && (door.id.startsWith("pve") || door.id === "pvp");
+  panel.classList.toggle("hidden", isBattleDoor);
   document.getElementById("shopTitle").textContent = door ? door.title : "조우";
-  document.getElementById("encounterDesc").textContent = isBattleDoor
-    ? "상단 [▶ 전투 시작] 버튼을 눌러 전투를 진행하세요."
-    : "카드를 클릭해 구매합니다. (상점 진열 클릭 시 보유 슬롯에 자동 배치)";
+  document.getElementById("encounterDesc").textContent = "카드를 클릭해 구매합니다. (보드 여유 칸이 있으면 자동 배치, 부족 시 PC 박스 보관)";
 
   const grid = document.getElementById("poolGrid");
   grid.innerHTML = "";
@@ -686,25 +712,7 @@ function renderShop() {
         runState.gold -= off.cost;
         runState.lootVitamins.push(v);
         runState.shopOffers.splice(idx, 1);
-        pushLog(`${v.name} 구매 완료 (하단 도핑약 주머니에서 적용)`, "system", "log-sys");
-        renderAll();
-      };
-    } else if (off.kind === "tera") {
-      const t = off.tera;
-      const img = "https://img.pokemondb.net/sprites/items/tera-orb.png";
-      const fb = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/star-piece.png";
-      btn.innerHTML = `${dotImgHtml(img, fb, t.label)}<strong>테라피스: ${t.label}</strong><span class="muted">선택 기물 인챈트 · ${off.cost}G</span>`;
-      btn.onclick = () => {
-        const sel = getSelectedUnit();
-        if (!sel || !sel.u || (sel.area !== "player" && sel.area !== "pc")) {
-          pushLog("먼저 테라스탈을 부여할 내 기물을 클릭하세요.", "system", "log-sys");
-          return;
-        }
-        if (runState.gold < off.cost) { pushLog("골드가 부족합니다.", "system", "log-sys"); return; }
-        runState.gold -= off.cost;
-        sel.u.tera = t.id;
-        runState.shopOffers.splice(idx, 1);
-        pushLog(`${sel.u.name}에게 테라스탈 [${t.label}] 부여!`, "system", "log-sys");
+        pushLog(`${v.name} 구매 완료 (도핑약 주머니에서 적용)`, "system", "log-sys");
         renderAll();
       };
     }
@@ -724,10 +732,15 @@ function renderLog() {
 }
 
 function renderAll() {
+  syncScreens();
+  if (!runState.started) return;
+
   const cap = unlockedSlotsForDay(runState.day);
   renderDoors();
   renderBoardContainer("playerGrid", battle.playerBoard, "player", cap);
-  renderBoardContainer("enemyGrid", battle.enemyBoard, "enemy", MAX_SLOTS);
+  if (battle.enemyBoard.length > 0) {
+    renderBoardContainer("enemyGrid", battle.enemyBoard, "enemy", MAX_SLOTS);
+  }
   renderBoardContainer("pcBoxGrid", battle.pcBox, "pc", MAX_SLOTS);
   renderPassivesAndLoot();
   renderShop();
@@ -746,14 +759,16 @@ function renderAll() {
 
   const candyBtn = document.getElementById("btnCandy");
   candyBtn.classList.toggle("hidden", runState.candies <= 0);
-  candyBtn.textContent = `🍬 이상한사탕 (${runState.candies})`;
+  candyBtn.textContent = `이상한사탕 (${runState.candies})`;
 
   document.getElementById("playerHpText").textContent = `HP ${Math.round(battle.playerHp)} / ${battle.playerMaxHp}`;
+  document.getElementById("playerHpBar").style.width = `${Math.max(0, (battle.playerHp / battle.playerMaxHp) * 100)}%`;
   document.getElementById("enemyHpText").textContent = `HP ${Math.round(battle.enemyHp)} / ${battle.enemyMaxHp}`;
+  document.getElementById("enemyHpBar").style.width = `${Math.max(0, (battle.enemyHp / battle.enemyMaxHp) * 100)}%`;
   document.getElementById("timerText").textContent = `${battle.time.toFixed(1)}s`;
   const wLabel = { none: "없음 (Day 3+ 해금)", sun: "쾌청", rain: "비", sand: "모래바람", snow: "눈" }[battle.playerWeather];
   document.getElementById("weatherText").textContent = battle.playerWeatherLeft > 0 ? `${wLabel} (${battle.playerWeatherLeft.toFixed(1)}s)` : wLabel;
-  document.getElementById("statusBanner").textContent = battle.running ? (battle.paused ? "일시정지" : "전투 중") : "조우 / 정비 중";
+  document.getElementById("statusBanner").textContent = battle.running ? (battle.paused ? "일시정지" : "전투 중") : (battle.enemyBoard.length ? "전투 대기" : "조우 선택 중");
   document.getElementById("riftBadge").classList.toggle("hidden", !battle.riftActive);
   document.querySelector(".arena-card").classList.toggle("rift-active", battle.riftActive);
 }
@@ -776,6 +791,7 @@ function loop(ts) {
   lastTs = ts;
   const wasRunning = battle.running;
   stepBattle(dt);
+  if (typeof tickCanvasFx === "function") tickCanvasFx(dt, battle.playerWeather);
   renderAll();
   if (battle.running) {
     rafId = requestAnimationFrame(loop);
@@ -789,24 +805,23 @@ function loop(ts) {
 document.getElementById("btnBeginRun").onclick = beginRun;
 document.getElementById("btnChangeTrainer").onclick = () => {
   if (battle.running) return;
-  document.getElementById("starterOverlay").classList.remove("hidden");
+  runState.started = false;
+  renderAll();
 };
 document.getElementById("btnStart").onclick = () => {
-  if (battle.running) return;
-  if (!battle.enemyBoard.length) {
-    pushLog("현재 시간은 상점/특훈 조우입니다. 3시 PvE 또는 6시 PvP를 선택하세요.", "system", "log-sys");
-    return;
-  }
+  if (battle.running || !battle.enemyBoard.length) return;
   battle.running = true;
   battle.paused = false;
   lastTs = 0;
+  renderAll();
   rafId = requestAnimationFrame(loop);
 };
 document.getElementById("btnPause").onclick = () => { battle.paused = !battle.paused; renderAll(); };
 document.getElementById("btnReset").onclick = () => {
   cancelAnimationFrame(rafId);
   battle.running = false;
-  document.getElementById("starterOverlay").classList.remove("hidden");
+  runState.started = false;
+  renderAll();
 };
 document.getElementById("btnRecap").onclick = openRecap;
 document.getElementById("btnClearLog").onclick = () => { battle.logs = []; renderLog(); };
@@ -842,5 +857,4 @@ document.getElementById("btnCandy").onclick = () => {
 };
 
 initStarterUI();
-generateDoorsForHour();
 renderAll();

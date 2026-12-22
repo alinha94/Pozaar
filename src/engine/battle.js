@@ -122,6 +122,8 @@ function applyHpDamage(targetSide, amount, sourceUid, label) {
   else battle.enemyHp = Math.max(0, battle.enemyHp - dmg);
   if (sourceUid && battle.stats[sourceUid]) battle.stats[sourceUid].dmg += dmg;
   pushLog(`${label} → ${dmg} 실제 피해`, "damage", "log-crit");
+  if (typeof spawnFloatingText === "function") spawnFloatingText(`-${dmg}`, targetSide === "player", dmg >= 140 ? "#ff5c77" : "#fbbf24");
+  if (dmg >= 150 && typeof triggerScreenShake === "function") triggerScreenShake(180);
   emitEvent("hp_damage", targetSide, null);
 }
 
@@ -259,8 +261,7 @@ function triggerUnit(u, allies, enemies, isPlayer) {
     if (u.ammo <= 0) return;
     u.ammo -= 1;
   }
-  const extra = (u.multicast || 0) + (u.tera === "stellar" ? 1 : 0) +
-    (u.cardId === "pikachu" && battle.playerWeather === "rain" ? 1 : 0);
+  const extra = (u.multicast || 0) + (u.cardId === "pikachu" && battle.playerWeather === "rain" ? 1 : 0);
   const totalHits = 1 + extra;
   for (let h = 0; h < totalHits; h++) {
     setTimeout(() => {

@@ -46,6 +46,7 @@ button, select {
 button.primary { background: var(--accent); color: #06101c; font-weight: 700; border: none; }
 .hidden { display: none !important; }
 .container { max-width: 1140px; margin: 18px auto; padding: 0 14px; display: grid; gap: 14px; }
+.game-stack { display: grid; gap: 14px; }
 .arena-card, .panel {
   background: var(--panel);
   border: 1px solid var(--line);
@@ -53,7 +54,7 @@ button.primary { background: var(--accent); color: #06101c; font-weight: 700; bo
   padding: 14px;
 }
 .arena-card.rift-active { border-color: var(--crit); box-shadow: 0 0 24px rgba(255, 92, 119, 0.28); }
-.starter-card { border-color: var(--accent); }
+.starter-card { border-color: var(--accent); max-width: 820px; margin: 24px auto; width: 100%; }
 .trainer-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .type-select-grid {
   display: grid;

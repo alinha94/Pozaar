@@ -5,7 +5,7 @@ let lastTs = 0;
 
 const runState = {
   day: 1,
-  hourIndex: 5, // 0..5 (6시 PvP)
+  hourIndex: 5,
   wins: 0,
   prestige: 20,
   gold: 12,
@@ -55,6 +55,14 @@ function unitTooltipHtml(u) {
   const totalHeal = u.heal + u.rankBonusHeal;
   const teraLabel = TERA_TYPES.find(t => t.id === u.tera)?.label || "없음";
   const urls = spriteUrls(u, u.tier === "diamond" || u.tera !== "none");
+  const extraParts = [];
+  if (u.burn) extraParts.push(`화상 ${u.burn}`);
+  if (u.poison) extraParts.push(`맹독 ${u.poison}`);
+  if (u.freeze) extraParts.push(`빙결 ${u.freeze}s`);
+  if (u.adjHaste) extraParts.push(`인접가속 ${u.adjHaste}s`);
+  if (u.multicast) extraParts.push(`연속 +${u.multicast}`);
+  if (u.immuneCC) extraParts.push("방해면역");
+  if (u.cleanse) extraParts.push("정화");
   return `
     <div class="tt-head">
       ${dotImgHtml(urls.primary, urls.fallback, u.name)}
@@ -64,9 +72,9 @@ function unitTooltipHtml(u) {
       </div>
     </div>
     <div class="tt-row">피해 ${totalDmg} · 방어막 ${totalShield} · 회복 ${totalHeal} · 급소 ${Math.round(u.crit * 100)}%</div>
+    ${extraParts.length ? `<div class="tt-row">${extraParts.join(" · ")}</div>` : ""}
     <div class="tt-row">테라스탈: ${teraLabel}${u.ammo !== null ? ` · PP ${u.ammo}` : ""}</div>
     ${u.cond ? `<div class="tt-cond">[조건부] ${u.cond}</div>` : ""}
-    <div class="tt-desc">${u.desc}</div>
   `;
 }
 
@@ -195,14 +203,13 @@ function renderInspector(side, idx) {
   const board = side === "player" ? battle.playerBoard : battle.enemyBoard;
   const u = board[idx];
   if (!u) {
-    box.textContent = "카드에 마우스를 올리면 옆에 툴팁이 뜨고, 클릭하면 조작할 수 있습니다.";
+    box.textContent = "카드에 마우스를 올리면 옆에 능력치 툴팁이 뜨고, 클릭하면 조작할 수 있습니다.";
     return;
   }
   box.innerHTML = `
     <strong>${u.name}</strong> (${u.type} · ${u.size}칸 · 쿨 ${u.cd}s)<br/>
     피해 ${u.dmg + u.rankBonusDmg} · 방어막 ${u.shield + u.rankBonusShield} · 회복 ${u.heal + u.rankBonusHeal} · 급소 ${Math.round(u.crit * 100)}%<br/>
-    ${u.cond ? `<span class="log-cond">[조건부] ${u.cond}</span><br/>` : ""}
-    <span class="muted">${u.desc}</span>
+    ${u.cond ? `<span class="log-cond">[조건부] ${u.cond}</span>` : ""}
     ${side === "player" ? `
       <div class="inspector-actions">
         <button id="actLeft">◀ 좌측</button>
@@ -289,7 +296,6 @@ function renderPool() {
       <div class="tt-head">${dotImgHtml(urls.primary, urls.fallback, c.name)}<div><div class="tt-title">${c.name}</div><div class="tt-sub">${c.type} · ${c.size}칸 · ${c.cost}G · 쿨 ${c.cd}s</div></div></div>
       <div class="tt-row">피해 ${c.dmg || 0} · 방어막 ${c.shield || 0} · 회복 ${c.heal || 0} · 급소 ${Math.round((c.crit || 0.08) * 100)}%</div>
       ${c.cond ? `<div class="tt-cond">[조건부] ${c.cond}</div>` : ""}
-      <div class="tt-desc">${c.desc}</div>
     `;
     btn.addEventListener("mouseenter", e => showTooltip(ttHtml, e));
     btn.addEventListener("mousemove", positionTooltip);
@@ -332,7 +338,6 @@ function renderAll() {
 }
 
 function finishRunOutcome() {
-  const won = battle.enemyHp <= 0 && battle.playerHp >= battle.playerHp;
   const playerWin = battle.enemyHp <= 0 || (battle.playerHp <= 0 && battle.enemyHp <= 0);
   if (playerWin) {
     runState.wins += 1;

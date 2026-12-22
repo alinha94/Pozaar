@@ -5,7 +5,6 @@ const ICD_SEC = 0.25;
 const battle = {
   running: false,
   paused: false,
-  showSprites: true,
   time: 0,
   riftActive: false,
   playerHp: 1200,
@@ -14,10 +13,11 @@ const battle = {
   enemyMaxHp: 1200,
   playerWeather: "none",
   playerWeatherLeft: 0,
-  playerPassives: ["heat_rock", "leftovers"],
-  enemyPassives: ["icy_rock"],
+  playerPassives: [],
+  enemyPassives: [],
   playerBoard: [],
   enemyBoard: [],
+  pcBox: [],
   selected: null,
   logs: [],
   stats: {},
@@ -27,24 +27,26 @@ const battle = {
 
 function makeUnit(cardId, side, tierOverride, tera = "none") {
   const base = CARDS.find(c => c.id === cardId) || CARDS[0];
+  const tier = tierOverride || base.startTier || "bronze";
+  const stg = resolveStage(base, tier);
+  const tierIdx = Math.max(0, TIERS.indexOf(tier) - TIERS.indexOf(base.startTier));
+  const scale = Math.pow(1.22, tierIdx);
   const uid = `${side}_${base.id}_${Math.random().toString(36).slice(2, 7)}`;
-  const tier = tierOverride || base.tier || "bronze";
-  battle.stats[uid] = { name: base.name, side, dmg: 0, heal: 0, shield: 0, casts: 0, crits: 0 };
+  battle.stats[uid] = { name: stg.name, side, dmg: 0, heal: 0, shield: 0, casts: 0, crits: 0 };
   return {
     uid,
     side,
     cardId: base.id,
-    slug: base.slug,
-    emoji: base.emoji,
-    name: base.name,
+    itemSlug: base.itemSlug || null,
+    name: stg.name,
     type: base.type,
     size: base.size,
     cd: Math.max(COOL_FLOOR, base.cd),
-    dmg: base.dmg || 0,
-    shield: base.shield || 0,
-    heal: base.heal || 0,
-    burn: base.burn || 0,
-    poison: base.poison || 0,
+    dmg: Math.round((base.dmg || 0) * scale),
+    shield: Math.round((base.shield || 0) * scale),
+    heal: Math.round((base.heal || 0) * scale),
+    burn: Math.round((base.burn || 0) * scale),
+    poison: Math.round((base.poison || 0) * scale),
     freeze: base.freeze || 0,
     crit: base.crit || 0.08,
     adjHaste: base.adjHaste || 0,
@@ -56,7 +58,6 @@ function makeUnit(cardId, side, tierOverride, tera = "none") {
     rankShield: base.rankShield || 0,
     rankHeal: base.rankHeal || 0,
     cond: base.cond || "",
-    desc: base.desc || "",
     tier,
     tera,
     progress: 0,
@@ -74,14 +75,31 @@ function makeUnit(cardId, side, tierOverride, tera = "none") {
   };
 }
 
+function evolveUnit(u) {
+  const base = CARDS.find(c => c.id === u.cardId);
+  const idx = TIERS.indexOf(u.tier);
+  if (!base || idx < 0 || idx >= TIERS.length - 1 || u.tier === "legendary" || u.tier === "diamond") return false;
+  const nextTier = TIERS[idx + 1];
+  const stg = resolveStage(base, nextTier);
+  u.tier = nextTier;
+  u.name = stg.name;
+  u.dmg = Math.round(u.dmg * 1.24);
+  u.shield = Math.round(u.shield * 1.24);
+  u.heal = Math.round(u.heal * 1.24);
+  u.burn = Math.round(u.burn * 1.2);
+  u.poison = Math.round(u.poison * 1.2);
+  if (battle.stats[u.uid]) battle.stats[u.uid].name = u.name;
+  return true;
+}
+
 function boardUsed(board) {
   return board.reduce((s, u) => s + u.size, 0);
 }
 
-function pushLog(msg, cls = "") {
-  battle.logs.unshift({ time: battle.time.toFixed(1), msg, cls });
-  if (battle.logs.length > 100) battle.logs.pop();
-  renderLog();
+function pushLog(msg, cat = "system", cls = "") {
+  battle.logs.unshift({ time: battle.time.toFixed(1), msg, cat, cls });
+  if (battle.logs.length > 140) battle.logs.pop();
+  if (typeof renderLog === "function") renderLog();
 }
 
 function hasPassive(side, id) {
@@ -103,14 +121,14 @@ function applyHpDamage(targetSide, amount, sourceUid, label) {
   if (targetSide === "player") battle.playerHp = Math.max(0, battle.playerHp - dmg);
   else battle.enemyHp = Math.max(0, battle.enemyHp - dmg);
   if (sourceUid && battle.stats[sourceUid]) battle.stats[sourceUid].dmg += dmg;
-  pushLog(`${label} → ${dmg} 실제 피해`, "log-crit");
+  pushLog(`${label} → ${dmg} 실제 피해`, "damage", "log-crit");
   emitEvent("hp_damage", targetSide, null);
 }
 
 function chargeUnit(u, sec, sourceLabel) {
   if (u.freezeTimer > 0) return;
   u.progress = Math.min(u.cd, u.progress + sec);
-  if (sourceLabel) pushLog(`[조건부] ${sourceLabel} → ${u.name} 충전 +${sec.toFixed(1)}s`, "log-cond");
+  if (sourceLabel) pushLog(`[조건부] ${sourceLabel} → ${u.name} 충전 +${sec.toFixed(1)}s`, "cond", "log-cond");
 }
 
 function emitEvent(ev, side, actorUid) {
@@ -133,24 +151,24 @@ function emitEvent(ev, side, actorUid) {
       }
     }
     if (ev === "burn_applied" && u.cardId === "charmander") {
-      u.progress = Math.min(u.cd, u.progress + 0.3);
+      chargeUnit(u, 0.3, `${u.name} 화상 반응`);
     }
     if (ev === "shield_gained" && u.cardId === "onix") {
-      chargeUnit(u, 0.6, "롱스톤 방어막");
+      chargeUnit(u, 0.6, `${u.name} 방어막 반응`);
     }
     if (ev === "heal" && u.cardId === "chansey") {
       u.rankBonusShield += 25;
-      pushLog(`[조건부] 럭키 회복 연동 → 방어막 +25`, "log-cond");
+      pushLog(`[조건부] ${u.name} 회복 연동 → 방어막 +25`, "cond", "log-cond");
     }
     if (ev === "hp_damage" && u.cardId === "machamp") {
-      chargeUnit(u, 0.4, "괴력몬 근성");
+      chargeUnit(u, 0.4, `${u.name} 근성`);
       u.rankBonusDmg += u.rankDmg;
     }
   });
 
   if (ev === "freeze_applied") {
     enemies.forEach(u => {
-      if (u.cardId === "lapras") chargeUnit(u, 0.8, "라프라스 빙결 반응");
+      if (u.cardId === "lapras") chargeUnit(u, 0.8, `${u.name} 빙결 반응`);
     });
   }
 }
@@ -178,25 +196,26 @@ function castOnce(u, allies, enemies, isPlayer, hitIdx) {
 
   if (u.dmg > 0) {
     const raw = (u.dmg + u.rankBonusDmg) * bandMult * sunBoost * critMult;
-    applyHpDamage(enemySide, raw, u.uid, `${u.name}${isCrit ? " 💥급소2x" : ""}(${hitIdx + 1}타)`);
+    applyHpDamage(enemySide, raw, u.uid, `${u.name}${isCrit ? " 급소2x" : ""}(${hitIdx + 1}타)`);
   }
   if (u.shield > 0) {
     const teraShield = u.tera === "steel" ? 1.4 : 1;
     const sh = Math.round((u.shield + u.rankBonusShield) * evioMult * teraShield * critMult);
     if (st) st.shield += sh;
-    pushLog(`${u.name} 🛡️방어막 +${sh}`);
+    pushLog(`${u.name} 방어막 +${sh}`, "defense", "log-def");
     emitEvent("shield_gained", side, u.uid);
   }
   if (u.heal > 0) {
     const h = Math.round((u.heal + u.rankBonusHeal) * critMult);
     applyHeal(side, h, u.uid, false);
-    pushLog(`${u.name} 💚회복 +${h}`);
+    pushLog(`${u.name} 회복 +${h}`, "defense", "log-def");
   }
   if (u.burn > 0 && enemies.length) {
     const teraBurn = u.tera === "fire" ? 1.2 : 1;
     const b = Math.round(u.burn * sunBoost * teraBurn * critMult);
     const t = enemies[Math.floor(Math.random() * enemies.length)];
     t.burnStacks += b;
+    pushLog(`${u.name} → ${t.name} 화상 +${b}`, "status");
     emitEvent("burn_applied", side, u.uid);
   }
   if (u.poison > 0 && enemies.length) {
@@ -204,12 +223,14 @@ function castOnce(u, allies, enemies, isPlayer, hitIdx) {
     const p = Math.round(u.poison * teraPois * critMult);
     const t = enemies[Math.floor(Math.random() * enemies.length)];
     t.poisonStacks += p;
+    pushLog(`${u.name} → ${t.name} 맹독 +${p}`, "status");
   }
   if (u.freeze > 0 && enemies.length) {
     const pool = enemies.filter(e => !e.immuneCC && e.tera !== "ghost");
     if (pool.length) {
       const t = pool[Math.floor(Math.random() * pool.length)];
       t.freezeTimer = Math.max(t.freezeTimer, u.freeze);
+      pushLog(`${u.name} → ${t.name} 빙결 ${u.freeze}s`, "status");
       emitEvent("freeze_applied", side, u.uid);
     }
   }
@@ -220,7 +241,6 @@ function castOnce(u, allies, enemies, isPlayer, hitIdx) {
     });
   }
 
-  // 7종 랭크업 역할 분리
   if (u.rankType === "self") {
     u.rankBonusDmg += u.rankDmg;
     u.rankBonusShield += u.rankShield;
@@ -261,17 +281,15 @@ function stepBattle(dt) {
     if (battle.playerWeatherLeft === 0) battle.playerWeather = "none";
   }
 
-  // 먹다남은음식 (4초마다 applyHeal 경유 → 럭키 연동)
   if (hasPassive("player", "leftovers")) {
     battle.leftoversTimer += delta;
     if (battle.leftoversTimer >= 4.0) {
       battle.leftoversTimer -= 4.0;
       applyHeal("player", 65, null, false);
-      pushLog("먹다남은음식 → 아군 HP +65 회복");
+      pushLog("먹다남은음식 → 아군 HP +65 회복", "defense", "log-def");
     }
   }
 
-  // 25초 시공의 균열 (장기전 강제 결판)
   if (battle.time >= 25) {
     battle.riftActive = true;
     const riftDmg = 55 * delta;
@@ -320,7 +338,6 @@ function stepBattle(dt) {
   if (battle.playerHp <= 0 || battle.enemyHp <= 0) {
     battle.running = false;
     const res = battle.enemyHp <= 0 && battle.playerHp <= 0 ? "무승부" : battle.enemyHp <= 0 ? "승리!" : "패배";
-    pushLog(`전투 종료 — ${res}`);
-    openRecap();
+    pushLog(`전투 종료 — ${res}`, "system", "log-sys");
   }
 }

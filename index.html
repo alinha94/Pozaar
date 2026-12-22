@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>POZAAR 시뮬레이터 v6.2 (복구판)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <strong>POZAAR</strong>
+      <span class="badge">v6.2 복구판</span>
+      <span class="notice">비영리 팬 프로젝트</span>
+    </div>
+    <div class="controls">
+      <button id="btnStart" class="primary">▶ 전투 시작</button>
+      <button id="btnPause">⏸ 일시정지</button>
+      <button id="btnReset">↺ 초기화</button>
+      <select id="speedSelect" aria-label="배속">
+        <option value="0.5">0.5x</option>
+        <option value="1" selected>1x</option>
+        <option value="2">2x</option>
+      </select>
+      <button id="btnRecap">📊 리캡</button>
+      <button id="btnSpriteToggle">🖼️ 도트: ON</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="arena-card">
+      <div class="preset-bar">
+        <span class="preset-label">프리셋:</span>
+        <button data-preset="rankup">⬆️ 랭크업 대전</button>
+        <button data-preset="multicast">⚡ 멀티캐스트</button>
+        <button data-preset="crit">💥 급소 폭딜</button>
+        <button data-preset="weather">☀️🌧️ 날씨 덱</button>
+      </div>
+
+      <div class="passive-row">
+        <div><strong>내 패시브:</strong> <span id="playerPassives"></span></div>
+        <div><strong>상대 패시브:</strong> <span id="enemyPassives"></span></div>
+      </div>
+
+      <div class="side-header">
+        <span>상대 보드</span>
+        <strong id="enemyHpText">HP 1200 / 1200</strong>
+      </div>
+      <div id="enemyGrid" class="board-grid" data-side="enemy"></div>
+
+      <div class="status-strip">
+        <div>날씨: <strong id="weatherText">쾌청 (내 보드)</strong></div>
+        <div>시간: <strong id="timerText">0.0s</strong> <span id="riftBadge" class="rift hidden">🌀 시공의 균열</span></div>
+        <div>상태: <strong id="statusBanner">대기 중</strong></div>
+      </div>
+
+      <div class="side-header">
+        <span>내 보드 (10칸 · 드래그/선택 이동)</span>
+        <strong id="playerHpText">HP 1200 / 1200</strong>
+      </div>
+      <div id="playerGrid" class="board-grid" data-side="player"></div>
+    </section>
+
+    <section class="split-grid">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>기물 상세 정보 &amp; 조작</h2>
+          <span class="muted">티어/테라스탈/이동</span>
+        </div>
+        <div id="inspectorBox" class="inspector-box">카드를 클릭하거나 호버하면 상세 정보가 표시됩니다.</div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>트레이너 패시브 풀</h2>
+          <span class="muted">클릭으로 장착/해제</span>
+        </div>
+        <div id="passivePool" class="passive-pool"></div>
+      </section>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>1세대 도감 &amp; 열매 (클릭하여 내 보드 추가)</h2>
+        <div id="typeFilters" class="filter-bar"></div>
+      </div>
+      <div id="poolGrid" class="pool-grid"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>전투 로그 ([조건부] 포함)</h2>
+        <button id="btnClearLog">로그 지우기</button>
+      </div>
+      <div id="battleLog" class="log-box"></div>
+    </section>
+  </main>
+
+  <dialog id="recapDialog">
+    <h3>전투 기여도 리캡 (딜미터기)</h3>
+    <div id="recapBody" class="recap-body"></div>
+    <form method="dialog">
+      <button class="primary">닫기</button>
+    </form>
+  </dialog>
+
+  <script src="src/data/cards.js"></script>
+  <script src="src/engine/battle.js"></script>
+  <script src="src/ui/app.js"></script>
+</body>
+</html>

@@ -3,6 +3,57 @@ let dragFrom = null;
 let rafId = null;
 let lastTs = 0;
 
+const tooltipEl = (() => {
+  const el = document.createElement("div");
+  el.id = "hoverTooltip";
+  el.className = "hover-tooltip hidden";
+  document.body.appendChild(el);
+  return el;
+})();
+
+function positionTooltip(e) {
+  if (tooltipEl.classList.contains("hidden")) return;
+  const pad = 14;
+  const rect = tooltipEl.getBoundingClientRect();
+  let x = e.clientX + pad;
+  let y = e.clientY + pad;
+  if (x + rect.width > window.innerWidth - 8) x = Math.max(8, e.clientX - rect.width - pad);
+  if (y + rect.height > window.innerHeight - 8) y = Math.max(8, e.clientY - rect.height - pad);
+  tooltipEl.style.left = `${x}px`;
+  tooltipEl.style.top = `${y}px`;
+}
+
+function showTooltip(html, e) {
+  tooltipEl.innerHTML = html;
+  tooltipEl.classList.remove("hidden");
+  positionTooltip(e);
+}
+
+function hideTooltip() {
+  tooltipEl.classList.add("hidden");
+}
+
+function unitTooltipHtml(u) {
+  const totalDmg = u.dmg + u.rankBonusDmg;
+  const totalShield = u.shield + u.rankBonusShield;
+  const totalHeal = u.heal + u.rankBonusHeal;
+  const teraLabel = TERA_TYPES.find(t => t.id === u.tera)?.label || "없음";
+  const imgUrl = battle.showSprites ? spriteUrl(u, u.tier === "diamond" || u.tera !== "none") : null;
+  return `
+    <div class="tt-head">
+      ${imgUrl ? `<img src="${imgUrl}" alt="${u.name}" onerror="this.style.display='none'" />` : `<span>${u.emoji}</span>`}
+      <div>
+        <div class="tt-title">${u.name}</div>
+        <div class="tt-sub">${u.type} · ${u.size}칸 · ${TIER_LABEL[u.tier]} · 쿨 ${u.cd}s</div>
+      </div>
+    </div>
+    <div class="tt-row">⚔️ 피해 ${totalDmg} · 🛡️ 방어막 ${totalShield} · 💚 회복 ${totalHeal} · 💥 급소 ${Math.round(u.crit * 100)}%</div>
+    <div class="tt-row">🔮 테라스탈: ${teraLabel}${u.ammo !== null ? ` · 🔋 탄약 ${u.ammo}` : ""}</div>
+    ${u.cond ? `<div class="tt-cond">[조건부] ${u.cond}</div>` : ""}
+    <div class="tt-desc">${u.desc}</div>
+  `;
+}
+
 function applyPreset(name) {
   battle.stats = {};
   battle.lastEventAt = {};
@@ -102,7 +153,12 @@ function renderGrid(side) {
       <div class="cd-track"><div class="cd-fill" style="width:${pct}%"></div></div>
     `;
 
-    card.addEventListener("mouseenter", () => renderInspector(side, idx));
+    card.addEventListener("mouseenter", e => {
+      renderInspector(side, idx);
+      showTooltip(unitTooltipHtml(u), e);
+    });
+    card.addEventListener("mousemove", positionTooltip);
+    card.addEventListener("mouseleave", hideTooltip);
     card.addEventListener("click", () => {
       if (side === "player" && battle.selected?.side === "player" && battle.selected.idx !== idx) {
         const [moved] = battle.playerBoard.splice(battle.selected.idx, 1);
@@ -117,7 +173,7 @@ function renderGrid(side) {
     });
 
     if (side === "player") {
-      card.addEventListener("dragstart", () => { dragFrom = idx; });
+      card.addEventListener("dragstart", () => { dragFrom = idx; hideTooltip(); });
       card.addEventListener("dragover", e => { e.preventDefault(); card.classList.add("drag-over"); });
       card.addEventListener("dragleave", () => card.classList.remove("drag-over"));
       card.addEventListener("drop", e => {
@@ -148,12 +204,12 @@ function renderInspector(side, idx) {
   const board = side === "player" ? battle.playerBoard : battle.enemyBoard;
   const u = board[idx];
   if (!u) {
-    box.textContent = "카드를 클릭하거나 호버하면 상세 정보가 표시됩니다.";
+    box.textContent = "카드를 클릭하거나 호버하면 마우스 옆 툴팁과 상세 정보가 표시됩니다.";
     return;
   }
   box.innerHTML = `
     <strong>${u.emoji} ${u.name}</strong> (${u.type} · ${u.size}칸 · 쿨 ${u.cd}s)<br/>
-    피해 ${u.dmg} · 방어막 ${u.shield} · 회복 ${u.heal} · 급소 ${Math.round(u.crit * 100)}%<br/>
+    피해 ${u.dmg + u.rankBonusDmg} · 방어막 ${u.shield + u.rankBonusShield} · 회복 ${u.heal + u.rankBonusHeal} · 급소 ${Math.round(u.crit * 100)}%<br/>
     ${u.cond ? `<span class="log-cond">조건부: ${u.cond}</span><br/>` : ""}
     <span class="muted">${u.desc}</span>
     ${side === "player" ? `
@@ -178,13 +234,27 @@ function renderInspector(side, idx) {
       if (i < TIERS.length - 1) { u.tier = TIERS[i + 1]; u.dmg = Math.round(u.dmg * 1.18); renderAll(); renderInspector(side, idx); }
     };
     document.getElementById("actTera").onchange = e => { u.tera = e.target.value; renderAll(); };
-    document.getElementById("actRemove").onclick = () => { battle.playerBoard.splice(idx, 1); battle.selected = null; renderAll(); box.textContent = "제거됨"; };
+    document.getElementById("actRemove").onclick = () => { battle.playerBoard.splice(idx, 1); battle.selected = null; hideTooltip(); renderAll(); box.textContent = "제거됨"; };
   }
 }
 
+function passiveBadgeHtml(p) {
+  const imgTag = battle.showSprites && p.img
+    ? `<img src="${p.img}" alt="${p.name}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'${p.emoji}'}))" />`
+    : `<span>${p.emoji}</span>`;
+  return `<span class="passive-badge-item">${imgTag}<span>${p.name}</span></span>`;
+}
+
 function renderPassives() {
-  document.getElementById("playerPassives").textContent = battle.playerPassives.map(id => PASSIVES.find(p => p.id === id)?.name).join(", ") || "없음";
-  document.getElementById("enemyPassives").textContent = battle.enemyPassives.map(id => PASSIVES.find(p => p.id === id)?.name).join(", ") || "없음";
+  const pList = battle.playerPassives.map(id => PASSIVES.find(p => p.id === id)).filter(Boolean);
+  const eList = battle.enemyPassives.map(id => PASSIVES.find(p => p.id === id)).filter(Boolean);
+
+  document.getElementById("playerPassives").innerHTML = pList.length
+    ? `<span class="passive-badges">${pList.map(passiveBadgeHtml).join("")}</span>`
+    : "없음";
+  document.getElementById("enemyPassives").innerHTML = eList.length
+    ? `<span class="passive-badges">${eList.map(passiveBadgeHtml).join("")}</span>`
+    : "없음";
 
   const pool = document.getElementById("passivePool");
   pool.innerHTML = "";
@@ -192,8 +262,14 @@ function renderPassives() {
     const active = battle.playerPassives.includes(p.id);
     const btn = document.createElement("button");
     btn.className = `passive-chip ${active ? "active" : ""}`;
-    btn.title = p.desc;
-    btn.textContent = `${p.name} (${p.desc})`;
+    const imgTag = battle.showSprites && p.img
+      ? `<img src="${p.img}" alt="${p.name}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'${p.emoji}'}))" />`
+      : `<span>${p.emoji}</span>`;
+    btn.innerHTML = `${imgTag}<span>${p.name}</span>`;
+    const ttHtml = `<div class="tt-title">${p.name}</div><div class="tt-desc">${p.desc}</div><div class="tt-sub">클릭하여 장착/해제 (최대 4개)</div>`;
+    btn.addEventListener("mouseenter", e => showTooltip(ttHtml, e));
+    btn.addEventListener("mousemove", positionTooltip);
+    btn.addEventListener("mouseleave", hideTooltip);
     btn.onclick = () => {
       if (active) battle.playerPassives = battle.playerPassives.filter(x => x !== p.id);
       else if (battle.playerPassives.length < 4) battle.playerPassives.push(p.id);
@@ -226,6 +302,16 @@ function renderPool() {
     const btn = document.createElement("button");
     btn.className = "pool-card";
     btn.innerHTML = `<strong>${c.emoji} ${c.name}</strong><span class="muted">${c.type} · ${c.size}칸 · ${c.cd}s</span>`;
+    const ttHtml = `
+      <div class="tt-title">${c.emoji} ${c.name}</div>
+      <div class="tt-sub">${c.type} · ${c.size}칸 · 쿨 ${c.cd}s</div>
+      <div class="tt-row">⚔️ ${c.dmg || 0} · 🛡️ ${c.shield || 0} · 💚 ${c.heal || 0} · 💥 ${Math.round((c.crit || 0.08) * 100)}%</div>
+      ${c.cond ? `<div class="tt-cond">[조건부] ${c.cond}</div>` : ""}
+      <div class="tt-desc">${c.desc}</div>
+    `;
+    btn.addEventListener("mouseenter", e => showTooltip(ttHtml, e));
+    btn.addEventListener("mousemove", positionTooltip);
+    btn.addEventListener("mouseleave", hideTooltip);
     btn.onclick = () => {
       if (boardUsed(battle.playerBoard) + c.size > MAX_SLOTS) {
         pushLog("내 보드 10칸이 가득 찼습니다.");

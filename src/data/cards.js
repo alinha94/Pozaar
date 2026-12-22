@@ -11,13 +11,13 @@ const TERA_TYPES = [
 ];
 
 const PASSIVES = [
-  { id: "heat_rock", name: "뜨거운바위", desc: "내 보드 쾌청 8초 발동" },
-  { id: "damp_rock", name: "축축한바위", desc: "내 보드 비 8초 + 물/전기 가속" },
-  { id: "smooth_rock", name: "보송보송바위", desc: "내 보드 모래바람 + 방어막" },
-  { id: "icy_rock", name: "차가운바위", desc: "내 보드 눈 8초 + 빙결 보조" },
-  { id: "leftovers", name: "먹다남은음식", desc: "4초마다 아군 HP +65 회복" },
-  { id: "choice_band", name: "구애머리띠", desc: "피해 +25%" },
-  { id: "eviolite", name: "진화의휘석", desc: "방어막 +35%" }
+  { id: "heat_rock", name: "뜨거운바위", emoji: "☀️", img: "https://img.pokemondb.net/sprites/items/heat-rock.png", desc: "내 보드 쾌청 8초 발동" },
+  { id: "damp_rock", name: "축축한바위", emoji: "🌧️", img: "https://img.pokemondb.net/sprites/items/damp-rock.png", desc: "내 보드 비 8초 + 물/전기 가속" },
+  { id: "smooth_rock", name: "보송보송바위", emoji: "🏜️", img: "https://img.pokemondb.net/sprites/items/smooth-rock.png", desc: "내 보드 모래바람 + 방어막" },
+  { id: "icy_rock", name: "차가운바위", emoji: "❄️", img: "https://img.pokemondb.net/sprites/items/icy-rock.png", desc: "내 보드 눈 8초 + 빙결 보조" },
+  { id: "leftovers", name: "먹다남은음식", emoji: "🍏", img: "https://img.pokemondb.net/sprites/items/leftovers.png", desc: "4초마다 아군 HP +65 회복" },
+  { id: "choice_band", name: "구애머리띠", emoji: "🎀", img: "https://img.pokemondb.net/sprites/items/choice-band.png", desc: "피해 +25%" },
+  { id: "eviolite", name: "진화의휘석", emoji: "💠", img: "https://img.pokemondb.net/sprites/items/eviolite.png", desc: "방어막 +35%" }
 ];
 
 const CARDS = [

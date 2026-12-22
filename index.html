@@ -4,14 +4,14 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex" />
-  <title>POZAAR 시뮬레이터 v6.2 (복구판)</title>
+  <title>POZAAR — 여정 모드 (도트 통일판)</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
       <strong>POZAAR</strong>
-      <span class="badge">v6.2 복구판</span>
+      <span class="badge">여정 모드 · 도트 통일</span>
       <span class="notice">비영리 팬 프로젝트</span>
     </div>
     <div class="controls">
@@ -24,18 +24,23 @@
         <option value="2">2x</option>
       </select>
       <button id="btnRecap">📊 리캡</button>
-      <button id="btnSpriteToggle">🖼️ 도트: ON</button>
     </div>
   </header>
 
   <main class="container">
     <section class="arena-card">
-      <div class="preset-bar">
-        <span class="preset-label">프리셋:</span>
-        <button data-preset="rankup">⬆️ 랭크업 대전</button>
-        <button data-preset="multicast">⚡ 멀티캐스트</button>
-        <button data-preset="crit">💥 급소 폭딜</button>
-        <button data-preset="weather">☀️🌧️ 날씨 덱</button>
+      <div class="run-hud">
+        <div class="hud-left">
+          <span class="hud-pill">Day <strong id="dayText">1</strong> · <strong id="hourText">6시 PvP</strong></span>
+          <span class="hud-pill">승리 <strong id="winsText">0</strong> / 10</span>
+          <span class="hud-pill">프레스티지 <strong id="hpPrestigeText">20</strong></span>
+          <span class="hud-pill">골드 <strong id="goldText">12</strong>G</span>
+        </div>
+        <div class="hud-actions">
+          <button id="btnShop">🛒 상점 열기</button>
+          <button id="btnReroll">🎲 리롤 (2G)</button>
+          <button id="btnNextPhase">⏭️ 다음 시간</button>
+        </div>
       </div>
 
       <div class="passive-row">
@@ -50,7 +55,7 @@
       <div id="enemyGrid" class="board-grid" data-side="enemy"></div>
 
       <div class="status-strip">
-        <div>날씨: <strong id="weatherText">쾌청 (내 보드)</strong></div>
+        <div>날씨: <strong id="weatherText">없음</strong></div>
         <div>시간: <strong id="timerText">0.0s</strong> <span id="riftBadge" class="rift hidden">🌀 시공의 균열</span></div>
         <div>상태: <strong id="statusBanner">대기 중</strong></div>
       </div>
@@ -66,9 +71,9 @@
       <section class="panel">
         <div class="panel-head">
           <h2>기물 상세 정보 &amp; 조작</h2>
-          <span class="muted">티어/테라스탈/이동</span>
+          <span class="muted">진화/테라스탈/이동</span>
         </div>
-        <div id="inspectorBox" class="inspector-box">카드를 클릭하거나 호버하면 상세 정보가 표시됩니다.</div>
+        <div id="inspectorBox" class="inspector-box">카드에 마우스를 올리면 옆에 툴팁이 뜨고, 클릭하면 조작할 수 있습니다.</div>
       </section>
 
       <section class="panel">
@@ -80,9 +85,9 @@
       </section>
     </section>
 
-    <section class="panel">
+    <section id="shopPanel" class="panel">
       <div class="panel-head">
-        <h2>1세대 도감 &amp; 열매 (클릭하여 내 보드 추가)</h2>
+        <h2>여정 상점 (클릭하여 구매)</h2>
         <div id="typeFilters" class="filter-bar"></div>
       </div>
       <div id="poolGrid" class="pool-grid"></div>

@@ -28,7 +28,6 @@
   </header>
 
   <main class="container">
-    <!-- 1단계: 트레이너(속성 묶음) 선택 -->
     <section id="starterScreen" class="panel starter-card">
       <div class="panel-head">
         <h2>1단계 · 트레이너 선택</h2>
@@ -41,7 +40,6 @@
       </div>
     </section>
 
-    <!-- 2단계: 본 게임 화면 -->
     <div id="gameScreen" class="game-stack hidden">
       <section class="arena-card" id="arenaCard">
         <canvas id="fxCanvas" class="fx-canvas"></canvas>
@@ -56,17 +54,16 @@
             <span class="hud-pill">골드 <strong id="goldText">12</strong>G</span>
           </div>
           <div class="hud-actions">
-            <button id="btnCandy" class="hidden">이상한사탕 (확정 진화)</button>
+            <button id="btnUpgradeChoice" class="hidden">강화 선택지 열기</button>
             <button id="btnChangeTrainer">트레이너 변경</button>
           </div>
         </div>
 
-        <!-- 바자르식 3갈래 문(Door) 선택: 하나를 고르기 전에는 상점/전투가 잠김 -->
         <div id="encounterBar" class="encounter-bar"></div>
 
         <div class="passive-row">
-          <div><strong>내 패시브:</strong> <span id="playerPassives"></span></div>
-          <div><strong>상대 패시브:</strong> <span id="enemyPassives"></span></div>
+          <div><strong>내 기술:</strong> <span id="playerPassives"></span></div>
+          <div><strong>상대 기술:</strong> <span id="enemyPassives"></span></div>
         </div>
 
         <div id="enemySection" class="hidden">
@@ -102,13 +99,12 @@
         <div id="pcBoxGrid" class="board-grid board-slots-10 pc-box-grid"></div>
       </section>
 
-      <!-- 선택한 문을 연 뒤에만 활성화되는 조우 패널 -->
       <section id="shopPanel" class="panel hidden">
         <div class="panel-head">
           <h2 id="shopTitle">조우</h2>
           <div class="filter-bar">
             <button id="btnReroll" class="hidden">리롤 (2G)</button>
-            <button id="btnClaimEvent" class="primary hidden">보상 수령</button>
+            <button id="btnClaimEvent" class="primary hidden">강화 선택지 열기</button>
             <button id="btnSkipEncounter">다음 시간으로</button>
           </div>
         </div>
@@ -127,8 +123,8 @@
 
         <section class="panel">
           <div class="panel-head">
-            <h2>보유 트레이너 패시브 &amp; 도핑약</h2>
-            <span class="muted">패시브 최대 4개 · 도핑약은 기물 클릭 후 사용</span>
+            <h2>보유 트레이너 기술 &amp; 도핑약</h2>
+            <span class="muted">기술 최대 4개 · 도핑약은 기물 클릭 후 사용</span>
           </div>
           <div id="passivePool" class="passive-pool"></div>
           <div id="lootBag" class="loot-bag"></div>

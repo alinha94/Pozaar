@@ -1,8 +1,4 @@
-const fxState = {
-  particles: [],
-  popups: [],
-  shakeUntil: 0
-};
+const fxState = { particles: [], popups: [] };
 
 function spawnFloatingText(text, isPlayerTarget, color = "#fde047") {
   const canvas = document.getElementById("fxCanvas");
@@ -15,12 +11,10 @@ function spawnFloatingText(text, isPlayerTarget, color = "#fde047") {
 }
 
 function triggerScreenShake(ms = 220) {
-  fxState.shakeUntil = performance.now() + ms;
   const card = document.getElementById("arenaCard");
-  if (card) {
-    card.classList.add("shake");
-    setTimeout(() => card.classList.remove("shake"), ms);
-  }
+  if (!card) return;
+  card.classList.add("shake");
+  setTimeout(() => card.classList.remove("shake"), ms);
 }
 
 function tickCanvasFx(dt, weather) {
@@ -53,53 +47,33 @@ function tickCanvasFx(dt, weather) {
     const p = fxState.particles[i];
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    if (p.y > h + 12 || p.x < -20 || p.x > w + 20) {
-      fxState.particles.splice(i, 1);
-      continue;
-    }
+    if (p.y > h + 12 || p.x < -20 || p.x > w + 20) { fxState.particles.splice(i, 1); continue; }
     ctx.save();
     if (p.weather === "rain") {
-      ctx.strokeStyle = "rgba(125, 211, 252, 0.45)";
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y);
-      ctx.lineTo(p.x - 3, p.y + 10);
-      ctx.stroke();
+      ctx.strokeStyle = "rgba(125, 211, 252, 0.45)"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - 3, p.y + 10); ctx.stroke();
     } else if (p.weather === "sun") {
       ctx.fillStyle = "rgba(253, 224, 71, 0.35)";
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r + 1.2, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 1.2, 0, Math.PI * 2); ctx.fill();
     } else if (p.weather === "sand") {
-      ctx.fillStyle = "rgba(217, 167, 96, 0.42)";
-      ctx.fillRect(p.x, p.y, 5, 2);
+      ctx.fillStyle = "rgba(217, 167, 96, 0.42)"; ctx.fillRect(p.x, p.y, 5, 2);
     } else {
       ctx.fillStyle = "rgba(224, 242, 254, 0.72)";
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
   }
 
   for (let i = fxState.popups.length - 1; i >= 0; i--) {
     const pop = fxState.popups[i];
-    pop.life -= dt;
-    pop.y += pop.vy * dt;
-    if (pop.life <= 0) {
-      fxState.popups.splice(i, 1);
-      continue;
-    }
-    const alpha = Math.max(0, pop.life / pop.maxLife);
+    pop.life -= dt; pop.y += pop.vy * dt;
+    if (pop.life <= 0) { fxState.popups.splice(i, 1); continue; }
     ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.font = "800 14px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.strokeStyle = "rgba(0, 0, 0, 0.85)";
-    ctx.lineWidth = 3;
+    ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
+    ctx.font = "800 14px system-ui, sans-serif"; ctx.textAlign = "center";
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.85)"; ctx.lineWidth = 3;
     ctx.strokeText(pop.text, pop.x, pop.y);
-    ctx.fillStyle = pop.color;
-    ctx.fillText(pop.text, pop.x, pop.y);
+    ctx.fillStyle = pop.color; ctx.fillText(pop.text, pop.x, pop.y);
     ctx.restore();
   }
 }

@@ -232,3 +232,37 @@ dialog { background: var(--panel); color: var(--text); border: 1px solid var(--l
   .pool-card.size-2, .pool-card.size-3 { grid-column: span 2; }
   .hover-tooltip { display: none !important; }
 }
+
+.door-inline-stage {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(9, 15, 26, 0.92);
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  position: relative;
+  z-index: 9;
+}
+.door-stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.door-stage-head h3 { margin: 0; font-size: 15px; color: #f8fafc; }
+.passive-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #1a2940;
+  border: 1px solid #3c5982;
+  color: var(--text);
+  font-size: 12px;
+}
+.passive-chip .chip-top { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.passive-chip .chip-desc { font-size: 11px; color: #cbd5e1; }
+.passive-chip .chip-cost { font-size: 10px; color: var(--gold); }

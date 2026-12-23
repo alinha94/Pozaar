@@ -453,8 +453,12 @@ function renderPassivesAndLoot() {
   const pool = document.getElementById("passivePool"); pool.innerHTML = "";
   pList.forEach(p => {
     const btn = document.createElement("button"); btn.className = "passive-chip";
-    btn.innerHTML = `${dotImgHtml(p.img, p.fallback, p.name)}<span>${p.name} (판매 +2G)</span>`;
-    btn.onclick = () => { battle.playerPassives = battle.playerPassives.filter(x => x !== p.id); runState.gold += 2; renderAll(); };
+    btn.innerHTML = `<span class="chip-top">${dotImgHtml(p.img, p.fallback, p.name)}<span>${p.name}</span></span><span class="chip-desc">${p.desc}</span><span class="chip-cost">판매 +2G</span>`;
+    const pTt = `<div class="tt-head">${dotImgHtml(p.img, p.fallback, p.name)}<div><div class="tt-title">${p.name}</div><div class="tt-sub">장착 중 · 판매 +2G</div></div></div><div class="tt-row">${p.desc}</div>`;
+    btn.onmouseenter = e => showTooltip(pTt, e);
+    btn.onmousemove = positionTooltip;
+    btn.onmouseleave = hideTooltip;
+    btn.onclick = () => { hideTooltip(); battle.playerPassives = battle.playerPassives.filter(x => x !== p.id); runState.gold += 2; renderAll(); };
     pool.appendChild(btn);
   });
 
@@ -529,7 +533,11 @@ function renderShop() {
       };
     } else if (off.kind === "passive") {
       const p = off.passive; btn.className = "pool-card size-2";
-      btn.innerHTML = `${dotImgHtml(p.img, p.fallback, p.name)}<strong>${p.name}</strong><span class="muted">트레이너 기술 · ${off.cost}G</span>`;
+      btn.innerHTML = `${dotImgHtml(p.img, p.fallback, p.name)}<strong>${p.name}</strong><span class="chip-desc">${p.desc}</span><span class="muted">트레이너 기술 · ${off.cost}G</span>`;
+      const pTt = `<div class="tt-head">${dotImgHtml(p.img, p.fallback, p.name)}<div><div class="tt-title">${p.name}</div><div class="tt-sub">트레이너 기술 · ${off.cost}G</div></div></div><div class="tt-row">${p.desc}</div><div class="tt-sub">클릭하여 장착 (최대 4개)</div>`;
+      btn.onmouseenter = e => showTooltip(pTt, e);
+      btn.onmousemove = positionTooltip;
+      btn.onmouseleave = hideTooltip;
       btn.onclick = () => {
         if (runState.gold < off.cost || battle.playerPassives.length >= 4) return;
         runState.gold -= off.cost; battle.playerPassives.push(p.id);

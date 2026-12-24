@@ -101,32 +101,74 @@ function beginRun() {
   renderAll();
 }
 
-function rollShopTierForCard(card, day) {
-  const startIdx = TIERS.indexOf(card.startTier);
-  const maxDayIdx = day <= 2 ? 1 : day <= 5 ? 2 : 3;
-  const poolTiers = TIERS.slice(startIdx, Math.max(startIdx + 1, maxDayIdx + 1)).filter(t => t !== "legendary");
-  if (!poolTiers.length) return card.startTier;
-  const r = Math.random();
-  if (poolTiers.length === 1) return poolTiers[0];
-  if (r < 0.62) return poolTiers[0];
-  if (r < 0.9 && poolTiers[1]) return poolTiers[1];
-  return poolTiers[poolTiers.length - 1];
+const DAY_TIER_ODDS = [
+  { maxDay: 2, weights: { bronze: 100, silver: 0, gold: 0, diamond: 0 } },
+  { maxDay: 3, weights: { bronze: 80, silver: 20, gold: 0, diamond: 0 } },
+  { maxDay: 4, weights: { bronze: 70, silver: 30, gold: 0, diamond: 0 } },
+  { maxDay: 5, weights: { bronze: 55, silver: 45, gold: 0, diamond: 0 } },
+  { maxDay: 6, weights: { bronze: 45, silver: 55, gold: 0, diamond: 0 } },
+  { maxDay: 7, weights: { bronze: 30, silver: 55, gold: 15, diamond: 0 } },
+  { maxDay: 8, weights: { bronze: 20, silver: 50, gold: 30, diamond: 0 } },
+  { maxDay: 9, weights: { bronze: 15, silver: 40, gold: 35, diamond: 10 } },
+  { maxDay: 999, weights: { bronze: 10, silver: 30, gold: 45, diamond: 15 } }
+];
+
+function rollTargetTierForDay(day) {
+  const row = DAY_TIER_ODDS.find(r => day <= r.maxDay) || DAY_TIER_ODDS[DAY_TIER_ODDS.length - 1];
+  const entries = Object.entries(row.weights).filter(([, w]) => w > 0);
+  const total = entries.reduce((s, [, w]) => s + w, 0);
+  let r = Math.random() * total;
+  for (const [tier, w] of entries) {
+    r -= w;
+    if (r <= 0) return tier;
+  }
+  return entries[0][0];
+}
+
+function getOwnedTierForCard(cardId) {
+  const allOwned = [...battle.playerBoard, ...battle.pcBox].filter(u => u.cardId === cardId);
+  if (!allOwned.length) return null;
+  let best = allOwned[0].tier;
+  allOwned.forEach(u => {
+    if (TIERS.indexOf(u.tier) > TIERS.indexOf(best)) best = u.tier;
+  });
+  return best;
 }
 
 function buildPokemonOffers(filterFn, useTrainerWeight) {
   const offers = [];
-  const shoppable = CARDS.filter(c => c.startTier !== "legendary" && filterFn(c));
-  const pool = shoppable.length ? shoppable : CARDS.filter(c => c.startTier !== "legendary");
+  const basePool = CARDS.filter(c => c.startTier !== "legendary" && filterFn(c));
+  const fallbackPool = CARDS.filter(c => c.startTier !== "legendary");
+
   for (let i = 0; i < 4; i++) {
+    let targetTier = rollTargetTierForDay(runState.day);
+    let targetIdx = TIERS.indexOf(targetTier);
+
+    const eligibleForTier = (pool, tIdx, tName) => pool.filter(c => {
+      const ownedTier = getOwnedTierForCard(c.id);
+      if (ownedTier) {
+        if (ownedTier === "diamond" || ownedTier === "legendary") return false;
+        return ownedTier === tName;
+      }
+      return TIERS.indexOf(c.startTier) <= tIdx;
+    });
+
+    let pool = eligibleForTier(basePool, targetIdx, targetTier);
+    if (!pool.length) {
+      targetTier = "bronze";
+      targetIdx = 0;
+      pool = eligibleForTier(fallbackPool, 0, "bronze");
+    }
+
     let candidates = pool;
     if (useTrainerWeight) {
       const wantFav = Math.random() < 0.8;
       const sub = pool.filter(c => wantFav ? runState.favTypes.includes(c.type) : !runState.favTypes.includes(c.type));
       if (sub.length) candidates = sub;
     }
+
     const card = candidates[Math.floor(Math.random() * candidates.length)];
-    const tier = rollShopTierForCard(card, runState.day);
-    offers.push({ kind: "unit", cardId: card.id, tier, cost: tierCost(tier) });
+    offers.push({ kind: "unit", cardId: card.id, tier: targetTier, cost: tierCost(targetTier) });
   }
   return offers;
 }

@@ -46,6 +46,12 @@ const DAY_TIER_ODDS = [
   { maxDay: 999, weights: { bronze: 10, silver: 30, gold: 45, diamond: 15 } }
 ];
 
+function canMergeUnits(a, b) {
+  if (!a || !b || a === b) return false;
+  if (a.origin === "generated" || b.origin === "generated") return false;
+  return a.cardId === b.cardId && a.tier === b.tier && canUpgradeWithCap(b, b.tier);
+}
+
 function unlockedSlotsForDay(day) { return Math.min(10, 5 + day); }
 
 function computeChecksum(payloadStr) {
@@ -106,8 +112,8 @@ function saveRunState() {
       doorPicked: runState.doorPicked, activeDoorIdx: runState.activeDoorIdx,
       eventClaimed: runState.eventClaimed, lootVitamins: runState.lootVitamins
     },
-    playerBoard: battle.playerBoard.map(u => ({ cardId: u.cardId, tier: u.tier, tera: u.tera, dmg: u.dmg, shield: u.shield, heal: u.heal, crit: u.crit })),
-    pcBox: battle.pcBox.map(u => ({ cardId: u.cardId, tier: u.tier, tera: u.tera, dmg: u.dmg, shield: u.shield, heal: u.heal, crit: u.crit })),
+    playerBoard: battle.playerBoard.map(u => ({ cardId: u.cardId, tier: u.tier, tera: u.tera, origin: u.origin || "shop", dmg: u.dmg, shield: u.shield, heal: u.heal, crit: u.crit })),
+    pcBox: battle.pcBox.map(u => ({ cardId: u.cardId, tier: u.tier, tera: u.tera, origin: u.origin || "shop", dmg: u.dmg, shield: u.shield, heal: u.heal, crit: u.crit })),
     playerPassives: [...battle.playerPassives]
   };
   const json = JSON.stringify(snapshot);
@@ -129,12 +135,12 @@ function loadRunState() {
     Object.assign(runState, data.runState, { started: true, tampered: false, doors: [], shopOffers: [] });
     battle.stats = {};
     battle.playerBoard = (data.playerBoard || []).map(x => {
-      const u = makeUnit(x.cardId, "player", x.tier, x.tera || "none");
+      const u = makeUnit(x.cardId, "player", x.tier, x.tera || "none", x.origin || "shop");
       u.dmg = x.dmg; u.shield = x.shield; u.heal = x.heal; u.crit = x.crit;
       return u;
     });
     battle.pcBox = (data.pcBox || []).map(x => {
-      const u = makeUnit(x.cardId, "player", x.tier, x.tera || "none");
+      const u = makeUnit(x.cardId, "player", x.tier, x.tera || "none", x.origin || "shop");
       u.dmg = x.dmg; u.shield = x.shield; u.heal = x.heal; u.crit = x.crit;
       return u;
     });
@@ -188,7 +194,7 @@ function unitTooltipHtml(u) {
   if (u.immuneCC) extraParts.push("방해면역");
   if (u.cleanse) extraParts.push("정화");
   return `
-    <div class="tt-head">${dotImgHtml(urls.primary, urls.fallback, u.name)}<div><div class="tt-title">${u.name}</div><div class="tt-sub">${u.type} · ${u.size}칸 · ${TIER_LABEL[u.tier]} · 쿨 ${u.cd}s</div></div></div>
+    <div class="tt-head">${dotImgHtml(urls.primary, urls.fallback, u.name)}<div><div class="tt-title">${u.name}${u.origin === "generated" ? " [개별 생성]" : ""}</div><div class="tt-sub">${u.type} · ${u.size}칸 · ${TIER_LABEL[u.tier]} · 쿨 ${u.cd}s</div></div></div>
     <div class="tt-row">피해 ${u.dmg + u.rankBonusDmg} · 방어막 ${u.shield + u.rankBonusShield} · 회복 ${u.heal + u.rankBonusHeal} · 급소 ${Math.round(u.crit * 100)}%</div>
     ${extraParts.length ? `<div class="tt-row">${extraParts.join(" · ")}</div>` : ""}
     ${u.tera !== "none" ? `<div class="tt-row">테라스탈: ${teraLabel}</div>` : ""}
@@ -406,7 +412,7 @@ function finishRunOutcome() {
       runState.gold += rewardGold;
       if (door.id === "pve_boss") {
         runState.teraShards += 1;
-        if (boardUsed(battle.pcBox) + 2 <= MAX_SLOTS) battle.pcBox.push(makeUnit("articuno", "player", "legendary"));
+        if (boardUsed(battle.pcBox) + 2 <= MAX_SLOTS) battle.pcBox.push(makeUnit("articuno", "player", "legendary", "none", "generated"));
         pushLog(`PvE 보스 승리! +${rewardGold}G · 테라 파편 +1`, "system", "log-sys");
       } else {
         const vit = VITAMINS[Math.floor(battleRng() * VITAMINS.length)];
@@ -524,7 +530,7 @@ function renderUnitCard(u, area, idx, targetArray) {
       if (!dragInfo) return;
       const srcArr = dragInfo.area === "player" ? battle.playerBoard : battle.pcBox;
       const dragged = srcArr[dragInfo.idx];
-      if (dragged && dragged !== u && dragged.cardId === u.cardId && dragged.tier === u.tier && canUpgradeWithCap(u, u.tier)) card.classList.add("merge-ready");
+      if (canMergeUnits(dragged, u)) card.classList.add("merge-ready");
       else card.classList.add("drag-over");
     });
     card.addEventListener("dragleave", () => card.classList.remove("drag-over", "merge-ready"));
@@ -534,7 +540,7 @@ function renderUnitCard(u, area, idx, targetArray) {
       const srcArr = dragInfo.area === "player" ? battle.playerBoard : battle.pcBox;
       const dragged = srcArr[dragInfo.idx];
       if (!dragged || (dragInfo.area === area && dragInfo.idx === idx)) return;
-      if (dragged.cardId === u.cardId && dragged.tier === u.tier && evolveUnit(u)) {
+      if (canMergeUnits(dragged, u) && evolveUnit(u)) {
         srcArr.splice(dragInfo.idx, 1); dragInfo = null;
         pushLog(`합성 진화 성공! → ${u.name} (${TIER_LABEL[u.tier]})`, "system", "log-sys");
         renderAll(); return;
@@ -693,7 +699,7 @@ function renderShop() {
       btn.onclick = () => {
         if (!guardAction("구매")) return;
         if (runState.gold < off.cost) { pushLog("골드가 부족합니다.", "system", "log-sys"); return; }
-        const existing = battle.playerBoard.find(x => x.cardId === off.cardId && x.tier === off.tier) || battle.pcBox.find(x => x.cardId === off.cardId && x.tier === off.tier);
+        const existing = battle.playerBoard.find(x => x.origin !== "generated" && x.cardId === off.cardId && x.tier === off.tier) || battle.pcBox.find(x => x.origin !== "generated" && x.cardId === off.cardId && x.tier === off.tier);
         runState.gold -= off.cost; runState.shopOffers.splice(idx, 1); gainExp(1);
         if (existing && evolveUnit(existing)) {
           pushLog(`상점 자동 합성! → ${existing.name} (${TIER_LABEL[existing.tier]})`, "system", "log-sys");

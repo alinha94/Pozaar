@@ -23,7 +23,7 @@ const battle = {
   selected: null, logs: [], stats: {}, lastEventAt: {}, leftoversTimer: 0
 };
 
-function makeUnit(cardId, side, tierOverride, tera = "none") {
+function makeUnit(cardId, side, tierOverride, tera = "none", origin = "shop") {
   const base = CARDS.find(c => c.id === cardId) || CARDS[0];
   const tier = tierOverride || base.startTier || "bronze";
   const stg = resolveStage(base, tier);
@@ -39,7 +39,7 @@ function makeUnit(cardId, side, tierOverride, tera = "none") {
     poison: Math.round((base.poison || 0) * scale), freeze: base.freeze || 0, crit: base.crit || 0.08,
     adjHaste: base.adjHaste || 0, multicast: base.multicast || 0, immuneCC: !!base.immuneCC, cleanse: !!base.cleanse,
     rankType: base.rankType || "none", rankDmg: base.rankDmg || 0, rankShield: base.rankShield || 0, rankHeal: base.rankHeal || 0,
-    cond: base.cond || "", tier, tera, progress: 0, ammo: base.ammo ?? null,
+    cond: base.cond || "", tier, tera, origin, progress: 0, ammo: base.ammo ?? null,
     rankBonusDmg: 0, rankBonusShield: 0, rankBonusHeal: 0,
     hasteTimer: 0, freezeTimer: 0, paralyzeTimer: 0, burnStacks: 0, poisonStacks: 0, lunge: false, critFlash: false
   };

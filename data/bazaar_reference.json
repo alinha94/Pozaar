@@ -1,0 +1,333 @@
+{
+  "meta": {
+    "source": "The Bazaar Wiki (Mobalytics), BazaarDB, Steam Official Patch Notes (10-8, 13.0, Jules Launch, Patch 21.0 Dec 2026)",
+    "collected_date": "2026-12-24",
+    "board_slots": 10,
+    "item_sizes": [
+      1,
+      2,
+      3
+    ],
+    "tiers": [
+      "Bronze",
+      "Silver",
+      "Gold",
+      "Diamond",
+      "Legendary"
+    ],
+    "core_rules": {
+      "default_crit_chance": 0.0,
+      "crit_multiplier": 2.0,
+      "internal_cooldown_sec": 0.25,
+      "cooldown_floor_sec": 1.0,
+      "upgrade_archetypes": {
+        "output_scaler": "쿨타임은 고정되고 티어 상승 시 피해/방어막/회복/화상/맹독/가속 수치가 약 1.5x~2.0x씩 증가 (전체의 약 75~80%)",
+        "cooldown_scaler": "저티어에서는 쿨타임이 무겁고 길지만(6~12s), 티어 상승 시 쿨타임이 1~2초씩 단축됨 (전체의 약 20~25%)"
+      }
+    }
+  },
+  "benchmark_items": [
+    {
+      "name": "Katana",
+      "hero": "Vanessa",
+      "size": 1,
+      "start_tier": "Bronze",
+      "scale_mode": "output",
+      "cd_by_tier": {
+        "Bronze": 2.0,
+        "Silver": 2.0,
+        "Gold": 2.0,
+        "Diamond": 2.0
+      },
+      "values_by_tier": {
+        "Bronze": "8 Dmg",
+        "Silver": "16 Dmg",
+        "Gold": "32 Dmg",
+        "Diamond": "64 Dmg"
+      },
+      "role": "초고속 1칸 무기 (충전/가속 트리거)"
+    },
+    {
+      "name": "First Aiden",
+      "hero": "Dooley",
+      "size": 1,
+      "start_tier": "Bronze",
+      "scale_mode": "output",
+      "cd_by_tier": {
+        "Bronze": 4.0,
+        "Silver": 4.0,
+        "Gold": 4.0,
+        "Diamond": 4.0
+      },
+      "values_by_tier": {
+        "Bronze": "Heal 10, Haste 1s",
+        "Silver": "Heal 20, Haste 2s",
+        "Gold": "Heal 40, Haste 3s",
+        "Diamond": "Heal 80, Haste 4s"
+      },
+      "role": "1칸 회복 + 가속 엔진"
+    },
+    {
+      "name": "Bandages",
+      "hero": "Pygmalien",
+      "size": 1,
+      "start_tier": "Bronze",
+      "scale_mode": "cooldown",
+      "cd_by_tier": {
+        "Bronze": 5.0,
+        "Silver": 4.0,
+        "Gold": 3.0,
+        "Diamond": 2.0
+      },
+      "values_by_tier": {
+        "Bronze": "Heal 10, Shield 10",
+        "Silver": "Heal 10, Shield 10",
+        "Gold": "Heal 10, Shield 10",
+        "Diamond": "Heal 10, Shield 10"
+      },
+      "role": "쿨타임 단축형 소형 방어/회복 트리거"
+    },
+    {
+      "name": "Flying Starter",
+      "hero": "Stelle",
+      "size": 1,
+      "start_tier": "Bronze",
+      "scale_mode": "output",
+      "cd_by_tier": {
+        "Bronze": 3.0,
+        "Silver": 3.0,
+        "Gold": 3.0,
+        "Diamond": 3.0
+      },
+      "values_by_tier": {
+        "Bronze": "Charge on destroy 3s",
+        "Silver": "Charge 4s",
+        "Gold": "Charge 5s",
+        "Diamond": "Charge 6s"
+      },
+      "role": "1칸 3초 상태/충전 유틸"
+    },
+    {
+      "name": "Slow Relic",
+      "hero": "Mak",
+      "size": 1,
+      "start_tier": "Bronze",
+      "scale_mode": "output",
+      "cd_by_tier": {
+        "Bronze": 6.0,
+        "Silver": 6.0,
+        "Gold": 6.0,
+        "Diamond": 6.0
+      },
+      "values_by_tier": {
+        "Bronze": "Slow 1 item 3s",
+        "Silver": "Slow 2 items 3s",
+        "Gold": "Slow 3 items 3s",
+        "Diamond": "Slow 4 items 3s"
+      },
+      "role": "1칸 감속 제어"
+    },
+    {
+      "name": "Burn Tool (Jules)",
+      "hero": "Jules",
+      "size": 1,
+      "start_tier": "Bronze",
+      "scale_mode": "cooldown",
+      "cd_by_tier": {
+        "Bronze": 8.0,
+        "Silver": 7.0,
+        "Gold": 6.0,
+        "Diamond": 5.0
+      },
+      "values_by_tier": {
+        "Bronze": "Burn 2",
+        "Silver": "Burn 2",
+        "Gold": "Burn 2",
+        "Diamond": "Burn 2"
+      },
+      "role": "저티어 고쿨 → 고티어 단축형 점화기"
+    },
+    {
+      "name": "Brick Buddy",
+      "hero": "Dooley",
+      "size": 2,
+      "start_tier": "Bronze",
+      "scale_mode": "output",
+      "cd_by_tier": {
+        "Bronze": 6.0,
+        "Silver": 6.0,
+        "Gold": 6.0,
+        "Diamond": 6.0
+      },
+      "values_by_tier": {
+        "Bronze": "+10 Shield scaling",
+        "Silver": "+15 Shield scaling",
+        "Gold": "+25 Shield scaling",
+        "Diamond": "+35 Shield scaling"
+      },
+      "role": "인접 발동 반응형 방어막 스케일러"
+    },
+    {
+      "name": "Cutting Board",
+      "hero": "Jules",
+      "size": 2,
+      "start_tier": "Bronze",
+      "scale_mode": "output",
+      "cd_by_tier": {
+        "Bronze": 4.0,
+        "Silver": 4.0,
+        "Gold": 4.0,
+        "Diamond": 4.0
+      },
+      "values_by_tier": {
+        "Bronze": "+5 Weapon Dmg",
+        "Silver": "+10 Weapon Dmg",
+        "Gold": "+15 Weapon Dmg",
+        "Diamond": "+20 Weapon Dmg"
+      },
+      "role": "인접 도구 반응형 팀 버퍼"
+    },
+    {
+      "name": "Reagent Vial",
+      "hero": "Mak",
+      "size": 2,
+      "start_tier": "Bronze",
+      "scale_mode": "output",
+      "cd_by_tier": {
+        "Bronze": 6.0,
+        "Silver": 6.0,
+        "Gold": 6.0,
+        "Diamond": 6.0
+      },
+      "values_by_tier": {
+        "Bronze": "Poison 4",
+        "Silver": "Poison 8",
+        "Gold": "Poison 12",
+        "Diamond": "Poison 16"
+      },
+      "role": "2칸 맹독 누적기"
+    },
+    {
+      "name": "Tea Set",
+      "hero": "Pygmalien",
+      "size": 2,
+      "start_tier": "Silver",
+      "scale_mode": "output",
+      "cd_by_tier": {
+        "Silver": 5.0,
+        "Gold": 5.0,
+        "Diamond": 5.0
+      },
+      "values_by_tier": {
+        "Silver": "5% MaxHP Heal, +25 MaxHP",
+        "Gold": "5% MaxHP Heal, +50 MaxHP",
+        "Diamond": "5% MaxHP Heal, +100 MaxHP"
+      },
+      "role": "실버 시작 체력/회복 엔진"
+    },
+    {
+      "name": "Shield Crit Core",
+      "hero": "Dooley",
+      "size": 2,
+      "start_tier": "Silver",
+      "scale_mode": "output",
+      "cd_by_tier": {
+        "Silver": 6.0,
+        "Gold": 6.0,
+        "Diamond": 6.0
+      },
+      "values_by_tier": {
+        "Silver": "Shield 50, +10 scaling",
+        "Gold": "Shield 50, +20 scaling",
+        "Diamond": "Shield 50, +30 scaling"
+      },
+      "role": "실버 시작 방어막 코어"
+    },
+    {
+      "name": "Aquatic Core (Dooley)",
+      "hero": "Dooley",
+      "size": 2,
+      "start_tier": "Silver",
+      "scale_mode": "cooldown",
+      "cd_by_tier": {
+        "Silver": 6.0,
+        "Gold": 5.0,
+        "Diamond": 4.0
+      },
+      "values_by_tier": {
+        "Silver": "Haste adj 2s",
+        "Gold": "Haste adj 3s",
+        "Diamond": "Haste adj 4s"
+      },
+      "role": "쿨타임 단축 + 인접 가속 코어"
+    },
+    {
+      "name": "Right-Buffer Tech",
+      "hero": "Dooley",
+      "size": 2,
+      "start_tier": "Gold",
+      "scale_mode": "cooldown",
+      "cd_by_tier": {
+        "Gold": 9.0,
+        "Diamond": 7.0
+      },
+      "values_by_tier": {
+        "Gold": "Haste adj 3s, 2x Right Dmg",
+        "Diamond": "Haste adj 3s, 2x Right Dmg"
+      },
+      "role": "골드 시작 고쿨 배율 버퍼"
+    },
+    {
+      "name": "Trebuchet",
+      "hero": "Vanessa",
+      "size": 3,
+      "start_tier": "Bronze",
+      "scale_mode": "output",
+      "cd_by_tier": {
+        "Bronze": 10.0,
+        "Silver": 10.0,
+        "Gold": 10.0,
+        "Diamond": 10.0
+      },
+      "values_by_tier": {
+        "Bronze": "75 Dmg, 8 Burn",
+        "Silver": "150 Dmg, 16 Burn",
+        "Gold": "300 Dmg, 24 Burn",
+        "Diamond": "450 Dmg, 32 Burn"
+      },
+      "role": "3칸 고쿨(10s) 충전형 화포"
+    },
+    {
+      "name": "Max-HP Heavy Weapon",
+      "hero": "Vanessa",
+      "size": 3,
+      "start_tier": "Gold",
+      "scale_mode": "cooldown",
+      "cd_by_tier": {
+        "Gold": 12.0,
+        "Diamond": 10.0
+      },
+      "values_by_tier": {
+        "Gold": "30% Enemy MaxHP",
+        "Diamond": "30% Enemy MaxHP"
+      },
+      "role": "3칸 초고쿨(12→10s) 피니셔"
+    },
+    {
+      "name": "Dino Destroyer",
+      "hero": "Dooley",
+      "size": 3,
+      "start_tier": "Gold",
+      "scale_mode": "cooldown",
+      "cd_by_tier": {
+        "Gold": 9.0,
+        "Diamond": 6.0
+      },
+      "values_by_tier": {
+        "Gold": "100 Dmg + 2x Scaling",
+        "Diamond": "100 Dmg + 2x Scaling"
+      },
+      "role": "3칸 쿨타임 대폭 단축형 결전병기"
+    }
+  ]
+}

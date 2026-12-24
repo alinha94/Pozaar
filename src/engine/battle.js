@@ -25,16 +25,34 @@ const battle = {
 
 const TIER_BASE_MULT = {
   bronze: 1.0,
-  silver: 1.42,
-  gold: 2.02,
-  diamond: 2.85,
-  legendary: 3.25
+  silver: 1.45,
+  gold: 2.12,
+  diamond: 3.0,
+  legendary: 3.35
 };
+
+function computeCdForCardTier(base, tier) {
+  const tableCd = (typeof TIER_CD_TABLE !== "undefined" && TIER_CD_TABLE[tier]) || base.cd || 3.6;
+  const offset = (typeof CARD_CD_OFFSET !== "undefined" && CARD_CD_OFFSET[base.id]) || 0;
+  const sizeAdj = base.size === 3 ? 0.65 : base.size === 1 ? -0.35 : 0;
+  const blended = (tableCd * 0.65 + (base.cd || 3.6) * 0.35) + offset + sizeAdj;
+  return Math.max(COOL_FLOOR, Number(blended.toFixed(2)));
+}
 
 function tierMultiplierFor(base, tier) {
   const targetMult = TIER_BASE_MULT[tier] || 1.0;
   const startMult = TIER_BASE_MULT[base.startTier] || 1.0;
   return Math.max(0.75, targetMult / startMult);
+}
+
+function applyTierCondUpgrade(u, newTier) {
+  const map = (typeof TIER_COND_UPGRADE !== "undefined" && TIER_COND_UPGRADE[u.cardId]) || null;
+  const entry = map && map[newTier];
+  if (entry) {
+    if (entry.cond) u.cond = entry.cond;
+    if (typeof entry.charge === "number") u.chargeBonus = entry.charge;
+    if (typeof entry.shieldBonus === "number") u.condShieldBonus = entry.shieldBonus;
+  }
 }
 
 function setUnitTier(u, newTier) {
@@ -52,8 +70,12 @@ function setUnitTier(u, newTier) {
   u.heal = Math.max(0, Math.round(u.heal * ratio));
   u.burn = Math.max(0, Math.round(u.burn * dotRatio));
   u.poison = Math.max(0, Math.round(u.poison * dotRatio));
-  const tierBonusMult = { bronze: 0, silver: 0, gold: 1, diamond: 1, legendary: 1 }[newTier] || 0;
-  u.multicast = Math.max(base.multicast || 0, (base.multicast || 0) + (newTier === "diamond" ? 1 : 0));
+  u.cd = computeCdForCardTier(base, newTier);
+  u.multicast = base.multicast || 0;
+  if (base.crit && (newTier === "gold" || newTier === "diamond")) {
+    u.crit = Math.min(0.65, Number((base.crit + (newTier === "diamond" ? 0.12 : 0.06)).toFixed(2)));
+  }
+  applyTierCondUpgrade(u, newTier);
   if (battle.stats[u.uid]) battle.stats[u.uid].name = u.name;
   return true;
 }
@@ -65,18 +87,20 @@ function makeUnit(cardId, side, tierOverride, tera = "none", origin = "shop") {
   const scale = tierMultiplierFor(base, tier);
   const uid = `${side}_${base.id}_${battleRng().toString(36).slice(2, 7)}`;
   battle.stats[uid] = { name: stg.name, side, dmg: 0, heal: 0, shield: 0, casts: 0, crits: 0 };
-  return {
+  const unitObj = {
     uid, side, cardId: base.id, itemSlug: base.itemSlug || null, name: stg.name, type: base.type, size: base.size,
-    cd: Math.max(COOL_FLOOR, base.cd),
+    cd: computeCdForCardTier(base, tier),
     dmg: Math.round((base.dmg || 0) * scale), shield: Math.round((base.shield || 0) * scale),
     heal: Math.round((base.heal || 0) * scale), burn: Math.round((base.burn || 0) * scale),
-    poison: Math.round((base.poison || 0) * scale), freeze: base.freeze || 0, crit: base.crit || 0.08,
+    poison: Math.round((base.poison || 0) * scale), freeze: base.freeze || 0, crit: base.crit || 0,
     adjHaste: base.adjHaste || 0, multicast: base.multicast || 0, immuneCC: !!base.immuneCC, cleanse: !!base.cleanse,
     rankType: base.rankType || "none", rankDmg: base.rankDmg || 0, rankShield: base.rankShield || 0, rankHeal: base.rankHeal || 0,
     cond: base.cond || "", tier, tera, origin, progress: 0, ammo: base.ammo ?? null,
-    rankBonusDmg: 0, rankBonusShield: 0, rankBonusHeal: 0,
+    rankBonusDmg: 0, rankBonusShield: 0, rankBonusHeal: 0, chargeBonus: 0, condShieldBonus: 25,
     hasteTimer: 0, freezeTimer: 0, paralyzeTimer: 0, burnStacks: 0, poisonStacks: 0, lunge: false, critFlash: false
   };
+  applyTierCondUpgrade(unitObj, tier);
+  return unitObj;
 }
 
 function canUpgradeWithCap(u, maxTier) {
@@ -147,17 +171,17 @@ function emitEvent(ev, side, actorUid) {
   allies.forEach((u, idx) => {
     if (ev === "ally_cast" && actorUid && actorUid !== u.uid) {
       const actorIdx = allies.findIndex(x => x.uid === actorUid);
-      if (Math.abs(actorIdx - idx) === 1 && u.cardId === "pikachu") chargeUnit(u, 0.5, "피카츄 인접 발동");
+      if (Math.abs(actorIdx - idx) === 1 && u.cardId === "pikachu") chargeUnit(u, u.chargeBonus || 0.5, "피카츄 인접 발동");
       if (u.rankType === "react_haste" && u.hasteTimer > 0) u.rankBonusDmg += u.rankDmg;
     }
-    if (ev === "burn_applied" && u.cardId === "charmander") chargeUnit(u, 0.3, `${u.name} 화상 반응`);
-    if (ev === "shield_gained" && u.cardId === "onix") chargeUnit(u, 0.6, `${u.name} 방어막 반응`);
-    if (ev === "heal" && u.cardId === "chansey") { u.rankBonusShield += 25; pushLog(`[조건부] ${u.name} 회복 연동 → 방어막 +25`, "cond", "log-cond"); }
-    if (ev === "hp_damage" && u.cardId === "machamp") { chargeUnit(u, 0.4, `${u.name} 근성`); u.rankBonusDmg += u.rankDmg; }
+    if (ev === "burn_applied" && u.cardId === "charmander") chargeUnit(u, u.chargeBonus || 0.3, `${u.name} 화상 반응`);
+    if (ev === "shield_gained" && u.cardId === "onix") chargeUnit(u, u.chargeBonus || 0.6, `${u.name} 방어막 반응`);
+    if (ev === "heal" && u.cardId === "chansey") { const sb = u.condShieldBonus || 25; u.rankBonusShield += sb; pushLog(`[조건부] ${u.name} 회복 연동 → 방어막 +${sb}`, "cond", "log-cond"); }
+    if (ev === "hp_damage" && u.cardId === "machamp") { chargeUnit(u, u.chargeBonus || 0.4, `${u.name} 근성`); u.rankBonusDmg += u.rankDmg; }
   });
 
   if (ev === "freeze_applied") {
-    enemies.forEach(u => { if (u.cardId === "lapras") chargeUnit(u, 0.8, `${u.name} 빙결 반응`); });
+    enemies.forEach(u => { if (u.cardId === "lapras") chargeUnit(u, u.chargeBonus || 0.8, `${u.name} 빙결 반응`); });
   }
 }
 

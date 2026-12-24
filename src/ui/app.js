@@ -194,7 +194,7 @@ function unitTooltipHtml(u) {
   if (u.immuneCC) extraParts.push("방해면역");
   if (u.cleanse) extraParts.push("정화");
   return `
-    <div class="tt-head">${dotImgHtml(urls.primary, urls.fallback, u.name)}<div><div class="tt-title">${u.name}${u.origin === "generated" ? " [개별 생성]" : ""}</div><div class="tt-sub">${u.type} · ${u.size}칸 · ${TIER_LABEL[u.tier]} · 쿨 ${u.cd}s</div></div></div>
+    <div class="tt-head">${dotImgHtml(urls.primary, urls.fallback, u.name)}<div><div class="tt-title">${u.name}${u.origin === "generated" ? " [개별 생성]" : ""}</div><div class="tt-sub">${u.type} · ${u.size}칸 · ${TIER_LABEL[u.tier]} · 쿨 ${u.cd}s · ${base.scaleMode === "cooldown" ? "쿨타임 단축형" : "출력 강화형"}</div></div></div>
     <div class="tt-row">피해 ${u.dmg + u.rankBonusDmg} · 방어막 ${u.shield + u.rankBonusShield} · 회복 ${u.heal + u.rankBonusHeal} · 급소 ${Math.round(u.crit * 100)}%</div>
     ${extraParts.length ? `<div class="tt-row">${extraParts.join(" · ")}</div>` : ""}
     ${u.tera !== "none" ? `<div class="tt-row">테라스탈: ${teraLabel}</div>` : ""}

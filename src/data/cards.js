@@ -46,11 +46,11 @@ const PASSIVES = [
   { id: "damp_rock", name: "축축한바위", cost: 4, img: "https://img.pokemondb.net/sprites/items/damp-rock.png", fallback: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/damp-rock.png", desc: "내 보드 비 8초 + 물/전기 가속" },
   { id: "smooth_rock", name: "보송보송바위", cost: 4, img: "https://img.pokemondb.net/sprites/items/smooth-rock.png", fallback: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/smooth-rock.png", desc: "내 보드 모래바람 + 방어막" },
   { id: "icy_rock", name: "차가운바위", cost: 4, img: "https://img.pokemondb.net/sprites/items/icy-rock.png", fallback: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/icy-rock.png", desc: "내 보드 눈 8초 + 빙결 보조" },
-  { id: "leftovers", name: "먹다남은음식", cost: 5, img: "https://img.pokemondb.net/sprites/items/leftovers.png", fallback: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/leftovers.png", desc: "4초마다 아군 HP +65 회복" },
+  { id: "leftovers", name: "먹다남은음식", cost: 5, img: "https://img.pokemondb.net/sprites/items/leftovers.png", fallback: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/leftovers.png", desc: "4초마다 트레이너 HP +65 회복" },
   { id: "choice_band", name: "구애머리띠", cost: 5, img: "https://img.pokemondb.net/sprites/items/choice-band.png", fallback: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/choice-band.png", desc: "피해 +25%" },
   { id: "eviolite", name: "진화의휘석", cost: 5, img: "https://img.pokemondb.net/sprites/items/eviolite.png", fallback: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/eviolite.png", desc: "방어막 +35%" },
   { id: "flame_orb", name: "화염구슬", cost: 5, img: "https://img.pokemondb.net/sprites/items/flame-orb.png", fallback: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/flame-orb.png", desc: "[자해 시너지] 자해/화상 기물 피해 +30%" },
-  { id: "life_orb", name: "생명의구슬", cost: 5, img: "https://img.pokemondb.net/sprites/items/life-orb.png", fallback: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/life-orb.png", desc: "발동마다 아군 HP 15 소모, 피해 +35%" },
+  { id: "life_orb", name: "생명의구슬", cost: 5, img: "https://img.pokemondb.net/sprites/items/life-orb.png", fallback: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/life-orb.png", desc: "발동마다 트레이너 HP 15 소모, 피해 +35%" },
   { id: "revive_herb", name: "기력의조각", cost: 6, img: "https://img.pokemondb.net/sprites/items/revive.png", fallback: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/revive.png", desc: "[재생] 전투 중 파괴된 첫 아군 1기 즉시 부활" }
 ];
 
@@ -61,24 +61,25 @@ const VITAMINS = [
   { id: "dire_hit", name: "크리티컬커터", cost: 3, itemSlug: "dire-hit", stat: "crit", val: 0.06, label: "급소 +6% 영구" }
 ];
 
+// 1~4세대 38종 카드 풀 (1칸 11종 / 2칸 16종 / 3칸 11종 · 모든 진화 단계 완비)
 const CARDS = [
-  // 1칸 (11종)
+  // ================= 1칸 (소형 · 11종) =================
   {
-    id: "rattata", gen: 1, evoCount: 2, startTier: "bronze", scaleMode: "output", type: "노말", size: 1, cd: 2.6, crit: 0.22, dmg: 26, adjMode: "trigger", cond: "초고속 1칸 치명타 트리거",
+    id: "pikachu", gen: 1, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "전기", size: 1, cd: 2.9, dmg: 30, adjMode: "react", cond: "인접 아군 발동 시 충전 +0.45s",
     stages: {
-      bronze: { name: "꼬렛", dexId: 19, slug: "rattata" },
-      silver: { name: "레트라", dexId: 20, slug: "raticate" },
-      gold: { name: "레트라+", dexId: 20, slug: "raticate" },
-      diamond: { name: "레트라(이로치)", dexId: 20, slug: "raticate", shiny: true }
+      bronze: { name: "피츄", dexId: 172, slug: "pichu" },
+      silver: { name: "피카츄", dexId: 25, slug: "pikachu" },
+      gold: { name: "라이츄", dexId: 26, slug: "raichu" },
+      diamond: { name: "라이츄(이로치)", dexId: 26, slug: "raichu", shiny: true }
     }
   },
   {
-    id: "voltorb", gen: 1, evoCount: 2, startTier: "bronze", scaleMode: "output", type: "전기", size: 1, cd: 3.1, dmg: 32, selfDestructAfter: 3, explodeDmg: 135, explodeBurn: 16, gimmickTag: "파괴", cond: "[파괴] 3회 발동 시 자폭 (광역 피해+화상)",
+    id: "geodude", gen: 1, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "바위", size: 1, cd: 3.5, dmg: 32, shield: 28, rankType: "self", rankDmg: 8, rankShield: 7, cond: "발동마다 자가 피해·방어막 성장",
     stages: {
-      bronze: { name: "찌리리공", dexId: 100, slug: "voltorb" },
-      silver: { name: "붐볼", dexId: 101, slug: "electrode" },
-      gold: { name: "붐볼+", dexId: 101, slug: "electrode" },
-      diamond: { name: "붐볼(이로치)", dexId: 101, slug: "electrode", shiny: true }
+      bronze: { name: "꼬마돌", dexId: 74, slug: "geodude" },
+      silver: { name: "데구리", dexId: 75, slug: "graveler" },
+      gold: { name: "딱구리", dexId: 76, slug: "golem" },
+      diamond: { name: "딱구리(이로치)", dexId: 76, slug: "golem", shiny: true }
     }
   },
   {
@@ -91,16 +92,7 @@ const CARDS = [
     }
   },
   {
-    id: "marill", gen: 2, evoCount: 2, startTier: "bronze", scaleMode: "output", type: "물", size: 1, cd: 3.0, crit: 0.20, dmg: 22, multicast: 1, cond: "2연타 치명타 소형 어태커",
-    stages: {
-      bronze: { name: "마릴", dexId: 183, slug: "marill" },
-      silver: { name: "마릴리", dexId: 184, slug: "azumarill" },
-      gold: { name: "마릴리+", dexId: 184, slug: "azumarill" },
-      diamond: { name: "마릴리(이로치)", dexId: 184, slug: "azumarill", shiny: true }
-    }
-  },
-  {
-    id: "ralts", gen: 3, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "에스퍼", size: 1, cd: 3.5, heal: 28, adjCharge: 0.55, cleanse: true, adjMode: "buff", cond: "인접 아군 쿨 충전 +0.55s & 정화",
+    id: "ralts", gen: 3, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "에스퍼", size: 1, cd: 3.5, heal: 28, adjCharge: 0.55, cleanse: true, adjMode: "buff", cond: "인접 아군 쿨 충전 +0.55s & 상태이상 정화",
     stages: {
       bronze: { name: "랄토스", dexId: 280, slug: "ralts" },
       silver: { name: "킬리아", dexId: 281, slug: "kirlia" },
@@ -109,26 +101,33 @@ const CARDS = [
     }
   },
   {
-    id: "pikachu", gen: 1, evoCount: 2, startTier: "silver", scaleMode: "output", type: "전기", size: 1, cd: 2.8, dmg: 38, adjMode: "react", cond: "인접 아군 발동 시 충전 +0.45s",
+    id: "rattata", gen: 1, evoCount: 2, startTier: "silver", scaleMode: "output", type: "노말", size: 1, cd: 2.6, crit: 0.22, dmg: 38, adjMode: "trigger", cond: "초고속 1칸 치명타 트리거",
     stages: {
-      silver: { name: "피카츄", dexId: 25, slug: "pikachu" },
-      gold: { name: "라이츄", dexId: 26, slug: "raichu" },
-      diamond: { name: "라이츄(이로치)", dexId: 26, slug: "raichu", shiny: true }
+      silver: { name: "꼬렛", dexId: 19, slug: "rattata" },
+      gold: { name: "레트라", dexId: 20, slug: "raticate" },
+      diamond: { name: "레트라(이로치)", dexId: 20, slug: "raticate", shiny: true }
     }
   },
   {
-    id: "geodude", gen: 1, evoCount: 2, startTier: "silver", scaleMode: "output", type: "바위", size: 1, cd: 3.4, dmg: 42, shield: 36, rankType: "self", rankDmg: 9, rankShield: 8, cond: "발동마다 자가 공/방 성장",
+    id: "voltorb", gen: 1, evoCount: 2, startTier: "silver", scaleMode: "output", type: "전기", size: 1, cd: 3.1, dmg: 44, selfDestructAfter: 3, explodeDmg: 175, explodeBurn: 18, gimmickTag: "파괴", cond: "[파괴] 3회 발동 시 자폭 (광역 피해+화상)",
     stages: {
-      silver: { name: "데구리", dexId: 75, slug: "graveler" },
-      gold: { name: "딱구리", dexId: 76, slug: "golem" },
-      diamond: { name: "딱구리(이로치)", dexId: 76, slug: "golem", shiny: true }
+      silver: { name: "찌리리공", dexId: 100, slug: "voltorb" },
+      gold: { name: "붐볼", dexId: 101, slug: "electrode" },
+      diamond: { name: "붐볼(이로치)", dexId: 101, slug: "electrode", shiny: true }
     }
   },
   {
-    id: "sableye", gen: 3, evoCount: 1, startTier: "silver", scaleMode: "cooldown", type: "고스트", size: 1, cd: 5.0, cdByTier: { silver: 5.0, gold: 4.0, diamond: 3.1 }, poison: 14, immuneCC: true, cond: "방해 면역 · 티어 상승 시 쿨 단축",
+    id: "marill", gen: 2, evoCount: 2, startTier: "silver", scaleMode: "output", type: "물", size: 1, cd: 3.0, crit: 0.20, dmg: 32, multicast: 1, cond: "2연타 치명타 소형 어태커",
     stages: {
-      silver: { name: "깜까미", dexId: 302, slug: "sableye" },
-      gold: { name: "깜까미+", dexId: 302, slug: "sableye" },
+      silver: { name: "마릴", dexId: 183, slug: "marill" },
+      gold: { name: "마릴리", dexId: 184, slug: "azumarill" },
+      diamond: { name: "마릴리(이로치)", dexId: 184, slug: "azumarill", shiny: true }
+    }
+  },
+  {
+    id: "sableye", gen: 3, evoCount: 1, startTier: "gold", scaleMode: "cooldown", type: "고스트", size: 1, cd: 4.2, cdByTier: { gold: 4.2, diamond: 3.1 }, poison: 18, immuneCC: true, cond: "방해 면역 · 다이아 승급 시 쿨 단축",
+    stages: {
+      gold: { name: "깜까미", dexId: 302, slug: "sableye" },
       diamond: { name: "깜까미(이로치)", dexId: 302, slug: "sableye", shiny: true }
     }
   },
@@ -140,7 +139,7 @@ const CARDS = [
     }
   },
   {
-    id: "sitrus_berry", gen: 1, evoCount: 2, startTier: "bronze", scaleMode: "output", type: "열매", size: 1, cd: 5.0, heal: 135, ammo: 2, itemSlug: "sitrus-berry", cond: "탄약 2발 · 즉각 대량 회복",
+    id: "sitrus_berry", gen: 1, evoCount: 2, startTier: "bronze", scaleMode: "output", type: "열매", size: 1, cd: 5.0, heal: 135, ammo: 2, itemSlug: "sitrus-berry", cond: "탄약 2발 · 즉각 트레이너 HP 회복",
     stages: { bronze: { name: "자뭉열매" }, silver: { name: "자뭉열매+" }, gold: { name: "자뭉열매++" }, diamond: { name: "자뭉열매(특제)" } }
   },
   {
@@ -148,7 +147,7 @@ const CARDS = [
     stages: { bronze: { name: "리샘열매" }, silver: { name: "리샘열매+" }, gold: { name: "리샘열매++" }, diamond: { name: "리샘열매(특제)" } }
   },
 
-  // 2칸 (17종)
+  // ================= 2칸 (중형 · 16종) =================
   {
     id: "charmander", gen: 1, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "불꽃", size: 2, cd: 4.4, dmg: 54, burn: 14, cond: "화상 부여 시 충전 +0.3s",
     stages: {
@@ -168,7 +167,7 @@ const CARDS = [
     }
   },
   {
-    id: "bulbasaur", gen: 1, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "풀", size: 2, cd: 4.8, heal: 64, poison: 12, rankType: "team", rankHeal: 10, cond: "팀 회복 성장 + 아군 해독",
+    id: "bulbasaur", gen: 1, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "풀", size: 2, cd: 4.8, heal: 64, poison: 12, rankType: "team", rankHeal: 10, cond: "회복 + 치유 기물 회복량 성장 & 아군 해독",
     stages: {
       bronze: { name: "이상해씨", dexId: 1, slug: "bulbasaur" },
       silver: { name: "이상해풀", dexId: 2, slug: "ivysaur" },
@@ -204,12 +203,21 @@ const CARDS = [
     }
   },
   {
-    id: "abra", gen: 1, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "에스퍼", size: 2, cd: 4.5, dmg: 52, rankType: "adj", rankDmg: 10, adjMode: "buff", cond: "발동마다 인접 아군 공격력 영구 강화",
+    id: "abra", gen: 1, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "에스퍼", size: 2, cd: 4.5, dmg: 52, rankType: "adj", rankDmg: 10, adjMode: "buff", cond: "발동마다 인접 공격 기물 피해 영구 강화",
     stages: {
       bronze: { name: "캐이시", dexId: 63, slug: "abra" },
       silver: { name: "윤겔라", dexId: 64, slug: "kadabra" },
       gold: { name: "후딘", dexId: 65, slug: "alakazam" },
       diamond: { name: "후딘(이로치)", dexId: 65, slug: "alakazam", shiny: true }
+    }
+  },
+  {
+    id: "poliwag", gen: 2, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "물", size: 2, cd: 4.6, dmg: 38, heal: 42, setWeather: "rain", adjHaste: 1.5, adjMode: "buff", gimmickTag: "비", cond: "[날씨] 비 6s 전개 + 회복 + 인접 가속",
+    stages: {
+      bronze: { name: "발챙이", dexId: 60, slug: "poliwag" },
+      silver: { name: "슈륙챙이", dexId: 61, slug: "poliwhirl" },
+      gold: { name: "왕구리", dexId: 186, slug: "politoed" },
+      diamond: { name: "왕구리(이로치)", dexId: 186, slug: "politoed", shiny: true }
     }
   },
   {
@@ -257,15 +265,7 @@ const CARDS = [
     }
   },
   {
-    id: "politoed", gen: 2, evoCount: 2, startTier: "silver", scaleMode: "output", type: "물", size: 2, cd: 4.5, dmg: 48, heal: 52, setWeather: "rain", adjHaste: 1.5, adjMode: "buff", gimmickTag: "비", cond: "[날씨] 발동 시 비 6s 전개 + 인접 가속",
-    stages: {
-      silver: { name: "슈륙챙이", dexId: 61, slug: "poliwhirl" },
-      gold: { name: "왕구리", dexId: 186, slug: "politoed" },
-      diamond: { name: "왕구리(이로치)", dexId: 186, slug: "politoed", shiny: true }
-    }
-  },
-  {
-    id: "teddiursa", gen: 2, evoCount: 2, startTier: "silver", scaleMode: "output", type: "노말", size: 2, cd: 4.1, dmg: 88, selfDmg: 35, rankType: "self", rankDmg: 26, gimmickTag: "자해", cond: "[자해] 아군 HP 35 소모, 공격력 +26 폭증",
+    id: "teddiursa", gen: 2, evoCount: 2, startTier: "silver", scaleMode: "output", type: "노말", size: 2, cd: 4.1, dmg: 88, selfDmg: 35, rankType: "self", rankDmg: 26, gimmickTag: "자해", cond: "[자해] 트레이너 HP 35 소모, 공격력 +26 폭증",
     stages: {
       silver: { name: "깜지곰", dexId: 216, slug: "teddiursa" },
       gold: { name: "링곰", dexId: 217, slug: "ursaring" },
@@ -297,16 +297,7 @@ const CARDS = [
     }
   },
 
-  // 3칸 (11종)
-  {
-    id: "onix", gen: 1, evoCount: 2, startTier: "bronze", scaleMode: "output", type: "바위", size: 3, cd: 5.5, dmg: 64, shield: 135, cond: "3칸 철벽 · 방어막 획득 시 충전 +0.55s",
-    stages: {
-      bronze: { name: "롱스톤", dexId: 95, slug: "onix" },
-      silver: { name: "롱스톤+", dexId: 95, slug: "onix" },
-      gold: { name: "강철톤", dexId: 208, slug: "steelix" },
-      diamond: { name: "강철톤(이로치)", dexId: 208, slug: "steelix", shiny: true }
-    }
-  },
+  // ================= 3칸 (대형 · 11종) =================
   {
     id: "aron", gen: 3, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "바위", size: 3, cd: 5.8, dmg: 58, shield: 145, shieldBashRatio: 0.45, cond: "3칸 요새 · 보유 방어막의 45% 추가 피해",
     stages: {
@@ -335,11 +326,20 @@ const CARDS = [
     }
   },
   {
-    id: "beldum", gen: 3, evoCount: 3, startTier: "silver", scaleMode: "output", type: "에스퍼", size: 3, cd: 5.5, dmg: 105, shield: 95, rankType: "adj", rankDmg: 14, adjMode: "buff", cond: "3칸 코어 · 방어막 + 인접 아군 공격 강화",
+    id: "beldum", gen: 3, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "에스퍼", size: 3, cd: 5.5, dmg: 76, shield: 72, rankType: "adj", rankDmg: 13, adjMode: "buff", cond: "3칸 코어 · 메탕→메탕구→메타그로스 정식 3단 진화",
     stages: {
-      silver: { name: "메탕", dexId: 374, slug: "beldum" },
+      bronze: { name: "메탕", dexId: 374, slug: "beldum" },
+      silver: { name: "메탕구", dexId: 375, slug: "metang" },
       gold: { name: "메타그로스", dexId: 376, slug: "metagross" },
       diamond: { name: "메타그로스(이로치)", dexId: 376, slug: "metagross", shiny: true }
+    }
+  },
+  {
+    id: "onix", gen: 1, evoCount: 2, startTier: "silver", scaleMode: "output", type: "바위", size: 3, cd: 5.5, dmg: 88, shield: 185, cond: "3칸 철벽 · 방어막 획득 시 충전 +0.6s",
+    stages: {
+      silver: { name: "롱스톤", dexId: 95, slug: "onix" },
+      gold: { name: "강철톤", dexId: 208, slug: "steelix" },
+      diamond: { name: "강철톤(이로치)", dexId: 208, slug: "steelix", shiny: true }
     }
   },
   {
@@ -418,9 +418,10 @@ const TIER_COND_UPGRADE = {
     diamond: { cond: "화상 부여 시 충전 +0.9s", charge: 0.9 }
   },
   pikachu: {
-    silver: { cond: "인접 아군 발동 시 충전 +0.45s", charge: 0.45 },
-    gold: { cond: "인접 아군 발동 시 충전 +0.7s (라이츄 연쇄)", charge: 0.7 },
-    diamond: { cond: "인접 아군 발동 시 충전 +1.0s", charge: 1.0 }
+    bronze: { cond: "피츄 · 인접 아군 발동 시 충전 +0.35s", charge: 0.35 },
+    silver: { cond: "피카츄 · 인접 아군 발동 시 충전 +0.5s", charge: 0.5 },
+    gold: { cond: "라이츄 연쇄 · 인접 아군 발동 시 충전 +0.75s", charge: 0.75 },
+    diamond: { cond: "라이츄(이로치) · 인접 아군 발동 시 충전 +1.0s", charge: 1.0 }
   },
   riolu: {
     silver: { cond: "인접 아군 발동 시 충전 +0.4s", charge: 0.4 },
@@ -428,7 +429,6 @@ const TIER_COND_UPGRADE = {
     diamond: { cond: "인접 아군 발동 시 충전 +0.9s", charge: 0.9 }
   },
   onix: {
-    bronze: { cond: "3칸 철벽 · 방어막 획득 시 충전 +0.45s", charge: 0.45 },
     silver: { cond: "3칸 철벽 · 방어막 획득 시 충전 +0.6s", charge: 0.6 },
     gold: { cond: "강철톤 철벽 · 방어막 획득 시 충전 +0.85s", charge: 0.85 },
     diamond: { cond: "강철톤(이로치) · 방어막 획득 시 충전 +1.15s", charge: 1.15 }

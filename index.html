@@ -4,17 +4,27 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex" />
-  <title>포자르 POZAAR</title>
+  <title>포자르 POZAAR — Grand Bazaar Edition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Cinzel:wght@700;900&family=Do+Hyeon&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+KR:wght@400;500;700;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <div class="bg-ornament-layer" aria-hidden="true"></div>
+
   <header class="topbar">
     <div class="brand">
-      <strong>포자르 POZAAR</strong>
-      <span class="badge">v0.1</span>
-      <span class="notice">비영리 팬 프로젝트</span>
+      <div class="brand-crest">✦</div>
+      <div class="brand-titles">
+        <strong class="logo-ko">포자르</strong>
+        <span class="logo-en">POZAAR</span>
+      </div>
+      <span class="badge version-badge">v0.2 RENEWAL</span>
+      <span class="notice">1~4세대 · 비영리 팬 프로젝트</span>
     </div>
     <div class="controls">
+      <button id="btnPokedex" class="ornate-btn">📖 포켓몬 도감</button>
       <button id="btnStart" class="primary hidden">▶ 전투 시작</button>
       <button id="btnPause" class="hidden">⏸ 일시정지</button>
       <button id="btnReset">↺ 새 여정</button>
@@ -28,38 +38,51 @@
   </header>
 
   <main class="container">
-    <section id="starterScreen" class="panel starter-card">
+    <section id="starterScreen" class="panel ornate-frame starter-card">
+      <span class="corner-gem tl"></span><span class="corner-gem tr"></span>
+      <span class="corner-gem bl"></span><span class="corner-gem br"></span>
       <div class="panel-head">
-        <h2>1단계 · 트레이너 및 모드 선택</h2>
-        <span class="muted">여정 모드(무결성 검증 적용) · 테스트 모드(샌드박스 분리)</span>
+        <div>
+          <span class="eyebrow">GRAND POKÉMON AUTOBATTLER</span>
+          <h2>1단계 · 트레이너 및 플레이 모드 선택</h2>
+        </div>
+        <span class="muted">1~4세대 38종 · 정식 진화 완비 · 1·2·3칸 전략 배치</span>
       </div>
       <div class="mode-switch-row">
-        <button id="modeJourneyBtn" class="mode-btn active" type="button">여정 모드 (v0.1)</button>
-        <button id="modeSandboxBtn" class="mode-btn" type="button">테스트 모드 (샌드박스)</button>
+        <button id="modeJourneyBtn" class="mode-btn active" type="button">
+          <strong>⚔️ 여정 모드 (v0.2)</strong>
+          <span>무결성 검증 · 체크섬 세이브 · 바자르식 상점 루프</span>
+        </button>
+        <button id="modeSandboxBtn" class="mode-btn" type="button">
+          <strong>🧪 테스트 모드 (샌드박스)</strong>
+          <span>자유 기물 배치 · 상대/아군 티어 즉시 승급·강등</span>
+        </button>
       </div>
       <div id="trainerCardsGrid" class="trainer-cards-grid"></div>
       <div class="starter-footer">
         <span id="starterSelectionHint" class="muted">트레이너를 선택하세요.</span>
-        <button id="btnBeginRun" class="primary">여정 출발하기</button>
+        <button id="btnBeginRun" class="primary big-cta">여정 출발하기 ✦</button>
       </div>
     </section>
 
     <div id="gameScreen" class="game-stack hidden">
-      <section class="arena-card" id="arenaCard">
+      <section class="arena-card ornate-frame" id="arenaCard">
+        <span class="corner-gem tl"></span><span class="corner-gem tr"></span>
+        <span class="corner-gem bl"></span><span class="corner-gem br"></span>
         <canvas id="fxCanvas" class="fx-canvas"></canvas>
 
         <div class="run-hud">
           <div class="hud-left">
-            <span class="hud-pill">모드 <strong id="modeText">여정</strong></span>
+            <span class="hud-pill mode-pill"><strong id="modeText">여정</strong></span>
             <span class="hud-pill">트레이너 <strong id="trainerNameText">-</strong></span>
-            <span class="hud-pill">Day <strong id="dayText">1</strong> · <strong id="hourText">1시 조우</strong></span>
+            <span class="hud-pill">DAY <strong id="dayText">1</strong> · <strong id="hourText">1시 조우</strong></span>
             <span class="hud-pill">Lv.<strong id="levelText">1</strong> (EXP <strong id="expText">0/3</strong>)</span>
             <span class="hud-pill">승리 <strong id="winsText">0</strong> / 10</span>
-            <span class="hud-pill">프레스티지 <strong id="hpPrestigeText">20</strong></span>
-            <span class="hud-pill">골드 <strong id="goldText">12</strong>G</span>
+            <span class="hud-pill prestige-pill">프레스티지 <strong id="hpPrestigeText">20</strong></span>
+            <span class="hud-pill gold-pill">골드 <strong id="goldText">12</strong>G</span>
           </div>
           <div class="hud-actions">
-            <button id="btnUpgradeChoice" class="hidden">강화 선택지 열기</button>
+            <button id="btnUpgradeChoice" class="primary hidden">강화 선택지 열기</button>
             <button id="btnSaveRun">세이브</button>
             <button id="btnLoadRun">로드</button>
             <button id="btnChangeTrainer">트레이너 변경</button>
@@ -67,7 +90,7 @@
         </div>
 
         <div id="sandboxBar" class="sandbox-bar hidden">
-          <strong>테스트 모드 도구:</strong>
+          <strong>🧪 테스트 도구:</strong>
           <select id="sandboxCardSelect" aria-label="테스트 기물"></select>
           <select id="sandboxTierSelect" aria-label="테스트 등급">
             <option value="bronze">브론즈</option>
@@ -76,8 +99,8 @@
             <option value="diamond">다이아</option>
             <option value="legendary">레전더리</option>
           </select>
-          <button id="btnSandboxAddUnit" type="button">아군 배치</button>
-          <button id="btnSandboxAddEnemy" type="button">상대 배치</button>
+          <button id="btnSandboxAddUnit" type="button">+ 아군 배치</button>
+          <button id="btnSandboxAddEnemy" type="button">+ 상대 배치</button>
           <button id="btnSandboxClearEnemy" type="button">상대 비우기</button>
         </div>
 
@@ -86,9 +109,9 @@
           <div class="door-stage-head">
             <h3 id="shopTitle">조우</h3>
             <div class="filter-bar">
-              <button id="btnReroll" class="hidden">리롤 (2G)</button>
-              <button id="btnClaimEvent" class="primary hidden">강화 선택지 열기</button>
-              <button id="btnSkipEncounter">다음 시간으로</button>
+              <button id="btnReroll" class="hidden">🎲 리롤 (2G)</button>
+              <button id="btnClaimEvent" class="primary hidden">✨ 강화 선택지 열기</button>
+              <button id="btnSkipEncounter">다음 시간으로 ➔</button>
             </div>
           </div>
           <div id="encounterDesc" class="muted" style="margin-bottom:8px;"></div>
@@ -102,10 +125,11 @@
 
         <div id="enemySection" class="hidden">
           <div class="side-header">
-            <span id="enemyTitle">상대 보드</span>
+            <span id="enemyTitle" class="side-title enemy-title">상대 보드</span>
             <div class="hp-inline">
+              <span id="enemyStatusBadges" class="combat-badges"></span>
               <div class="hp-bar-wrap"><div id="enemyHpBar" class="hp-bar-fill enemy" style="width:100%"></div></div>
-              <strong id="enemyHpText">HP 1200 / 1200</strong>
+              <strong id="enemyHpText" class="num-font">HP 1200 / 1200</strong>
             </div>
           </div>
           <div id="enemyGrid" class="board-grid" data-side="enemy"></div>
@@ -113,53 +137,54 @@
 
         <div class="status-strip">
           <div>날씨: <strong id="weatherText">없음</strong></div>
-          <div>시간: <strong id="timerText">0.0s</strong> <span id="riftBadge" class="rift hidden">시공의 균열</span></div>
+          <div class="center-clock">⏱ <strong id="timerText" class="num-font">0.0s</strong> <span id="riftBadge" class="rift hidden">시공의 균열</span></div>
           <div>상태: <strong id="statusBanner">문을 선택하세요</strong></div>
         </div>
 
         <div class="side-header">
-          <span>내 보드 (<strong id="unlockedSlotsText">6</strong>/10칸 해금 · 드래그 배치 · 동일 카드 겹쳐서 합성 진화)</span>
+          <span class="side-title player-title">내 보드 (<strong id="unlockedSlotsText">6</strong>/10칸 해금 · 드래그 배치 · 인접 시너지 하이라이트)</span>
           <div class="hp-inline">
+            <span id="playerStatusBadges" class="combat-badges"></span>
             <div class="hp-bar-wrap"><div id="playerHpBar" class="hp-bar-fill player" style="width:100%"></div></div>
-            <strong id="playerHpText">HP 1200 / 1200</strong>
+            <strong id="playerHpText" class="num-font">HP 1200 / 1200</strong>
           </div>
         </div>
         <div id="playerGrid" class="board-grid board-slots-10" data-side="player"></div>
 
-        <div class="side-header" style="margin-top:10px;">
-          <span>PC 박스 (보관함 · 클릭 또는 드래그로 보드 ↔ 박스 이동 · 도핑약 적용)</span>
-          <span class="muted" id="pcBoxCount">0 / 10칸</span>
+        <div class="side-header" style="margin-top:12px;">
+          <span>📦 PC 박스 (보관함 · 보드 ↔ 박스 이동 · 도핑약 드래그 또는 클릭 사용)</span>
+          <span class="muted num-font" id="pcBoxCount">0 / 10칸</span>
         </div>
         <div id="pcBoxGrid" class="board-grid board-slots-10 pc-box-grid"></div>
       </section>
 
       <section class="split-grid">
-        <section class="panel">
+        <section class="panel ornate-frame">
           <div class="panel-head">
-            <h2>기물 조작 &amp; 판매</h2>
-            <span class="muted">호버: 툴팁 / 클릭: 선택</span>
+            <h2>기물 상세 &amp; 조작</h2>
+            <span class="muted">호버: 공식 일러스트 툴팁 / 클릭: 선택</span>
           </div>
-          <div id="inspectorBox" class="inspector-box">기물에 마우스를 올리면 능력치 툴팁이 표시되고, 클릭하면 이동·진화·판매할 수 있습니다.</div>
+          <div id="inspectorBox" class="inspector-box">기물에 마우스를 올리면 공식 일러스트와 상세 능력치가 표시되고, 클릭하면 이동·판매할 수 있습니다.</div>
         </section>
 
-        <section class="panel">
+        <section class="panel ornate-frame">
           <div class="panel-head">
-            <h2>보유 트레이너 기술 &amp; 도핑약</h2>
-            <span class="muted">기술 최대 4개 · 도핑약은 기물 클릭 후 사용</span>
+            <h2>트레이너 기술 &amp; 도핑약 가방</h2>
+            <span class="muted">기술 최대 4개 · 도핑약은 기물 위로 드래그!</span>
           </div>
           <div id="passivePool" class="passive-pool"></div>
           <div id="lootBag" class="loot-bag"></div>
         </section>
       </section>
 
-      <section class="panel">
+      <section class="panel ornate-frame">
         <div class="panel-head">
-          <h2>전투 로그 (필터 선택)</h2>
+          <h2>전투 기록 (실시간 로그)</h2>
           <div class="log-filters" id="logFilters">
             <label><input type="checkbox" data-logcat="damage" checked /> 피해·급소</label>
             <label><input type="checkbox" data-logcat="defense" checked /> 방어막·회복</label>
             <label><input type="checkbox" data-logcat="status" checked /> 상태이상·날씨</label>
-            <label><input type="checkbox" data-logcat="cond" checked /> [조건부]</label>
+            <label><input type="checkbox" data-logcat="cond" checked /> [조건부·기믹]</label>
             <label><input type="checkbox" data-logcat="system" checked /> 진행·상점</label>
             <button id="btnClearLog">지우기</button>
           </div>
@@ -169,12 +194,44 @@
     </div>
   </main>
 
-  <dialog id="recapDialog">
+  <dialog id="recapDialog" class="ornate-dialog">
     <h3>전투 기여도 리캡 (딜미터기)</h3>
     <div id="recapBody" class="recap-body"></div>
     <form method="dialog">
       <button class="primary">닫기</button>
     </form>
+  </dialog>
+
+  <dialog id="pokedexDialog" class="ornate-dialog pokedex-dialog">
+    <div class="panel-head">
+      <div>
+        <span class="eyebrow">POZAAR ENCYCLOPEDIA</span>
+        <h3 style="margin:2px 0 0;">포켓몬 도감 (1~4세대 · 38종)</h3>
+      </div>
+      <form method="dialog"><button>닫기 ✕</button></form>
+    </div>
+    <div class="dex-filters">
+      <select id="dexGenFilter">
+        <option value="all">전체 세대 (1~4세대)</option>
+        <option value="1">1세대 (관동)</option>
+        <option value="2">2세대 (성도)</option>
+        <option value="3">3세대 (호연)</option>
+        <option value="4">4세대 (신오)</option>
+      </select>
+      <select id="dexSizeFilter">
+        <option value="all">전체 크기 (1·2·3칸)</option>
+        <option value="1">1칸 (소형)</option>
+        <option value="2">2칸 (중형)</option>
+        <option value="3">3칸 (대형)</option>
+      </select>
+      <select id="dexModeFilter">
+        <option value="all">전체 성장 방식</option>
+        <option value="output">출력 강화형 (쿨 고정)</option>
+        <option value="cooldown">쿨타임 단축형</option>
+      </select>
+      <input id="dexSearchInput" type="search" placeholder="포켓몬 이름·타입·기믹 검색..." />
+    </div>
+    <div id="pokedexGrid" class="pokedex-grid"></div>
   </dialog>
 
   <script src="src/data/cards.js"></script>

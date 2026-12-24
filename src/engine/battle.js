@@ -23,12 +23,46 @@ const battle = {
   selected: null, logs: [], stats: {}, lastEventAt: {}, leftoversTimer: 0
 };
 
+const TIER_BASE_MULT = {
+  bronze: 1.0,
+  silver: 1.42,
+  gold: 2.02,
+  diamond: 2.85,
+  legendary: 3.25
+};
+
+function tierMultiplierFor(base, tier) {
+  const targetMult = TIER_BASE_MULT[tier] || 1.0;
+  const startMult = TIER_BASE_MULT[base.startTier] || 1.0;
+  return Math.max(0.75, targetMult / startMult);
+}
+
+function setUnitTier(u, newTier) {
+  const base = CARDS.find(c => c.id === u.cardId) || CARDS[0];
+  if (!TIERS.includes(newTier)) return false;
+  const stg = resolveStage(base, newTier);
+  const oldMult = tierMultiplierFor(base, u.tier);
+  const newMult = tierMultiplierFor(base, newTier);
+  const ratio = newMult / Math.max(0.01, oldMult);
+  const dotRatio = Math.pow(ratio, 0.85);
+  u.tier = newTier;
+  u.name = stg.name;
+  u.dmg = Math.max(0, Math.round(u.dmg * ratio));
+  u.shield = Math.max(0, Math.round(u.shield * ratio));
+  u.heal = Math.max(0, Math.round(u.heal * ratio));
+  u.burn = Math.max(0, Math.round(u.burn * dotRatio));
+  u.poison = Math.max(0, Math.round(u.poison * dotRatio));
+  const tierBonusMult = { bronze: 0, silver: 0, gold: 1, diamond: 1, legendary: 1 }[newTier] || 0;
+  u.multicast = Math.max(base.multicast || 0, (base.multicast || 0) + (newTier === "diamond" ? 1 : 0));
+  if (battle.stats[u.uid]) battle.stats[u.uid].name = u.name;
+  return true;
+}
+
 function makeUnit(cardId, side, tierOverride, tera = "none", origin = "shop") {
   const base = CARDS.find(c => c.id === cardId) || CARDS[0];
   const tier = tierOverride || base.startTier || "bronze";
   const stg = resolveStage(base, tier);
-  const tierIdx = Math.max(0, TIERS.indexOf(tier) - TIERS.indexOf(base.startTier));
-  const scale = Math.pow(1.22, tierIdx);
+  const scale = tierMultiplierFor(base, tier);
   const uid = `${side}_${base.id}_${battleRng().toString(36).slice(2, 7)}`;
   battle.stats[uid] = { name: stg.name, side, dmg: 0, heal: 0, shield: 0, casts: 0, crits: 0 };
   return {
@@ -61,12 +95,7 @@ function evolveUnit(u, forcedNextTier = null) {
   if (!base || idx < 0 || idx >= TIERS.length - 1 || u.tier === "legendary") return false;
   const nextTier = forcedNextTier || TIERS[idx + 1];
   if (!base.stages[nextTier]) return false;
-  const stg = base.stages[nextTier];
-  u.tier = nextTier; u.name = stg.name;
-  u.dmg = Math.round(u.dmg * 1.24); u.shield = Math.round(u.shield * 1.24);
-  u.heal = Math.round(u.heal * 1.24); u.burn = Math.round(u.burn * 1.2); u.poison = Math.round(u.poison * 1.2);
-  if (battle.stats[u.uid]) battle.stats[u.uid].name = u.name;
-  return true;
+  return setUnitTier(u, nextTier);
 }
 
 function boardUsed(board) { return board.reduce((s, u) => s + u.size, 0); }

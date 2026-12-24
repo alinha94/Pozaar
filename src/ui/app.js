@@ -595,25 +595,65 @@ function renderInspector() {
   if (!sel || !sel.u) { box.textContent = "기물에 마우스를 올리면 능력치 툴팁이 표시되고, 클릭하면 이동·판매할 수 있습니다."; return; }
   const { arr, idx, u, area } = sel;
   const editable = area === "player" || area === "pc";
+  const isSandbox = runState.mode === "sandbox";
+  const canSandboxTier = isSandbox && (area === "enemy" || editable);
+  const tIdx = TIERS.indexOf(u.tier);
+  const prevTier = tIdx > 0 ? TIERS[tIdx - 1] : null;
+  const nextTier = tIdx >= 0 && tIdx < TIERS.length - 1 ? TIERS[tIdx + 1] : null;
   const sellPrice = Math.max(1, Math.floor(tierCost(u.tier) / 2));
+
+  const sandboxTierActions = canSandboxTier
+    ? `<button id="actTierDown" ${!prevTier ? "disabled" : ""}>티어 ▼ (${prevTier ? TIER_LABEL[prevTier] : "-"})</button>
+       <button id="actTierUp" ${!nextTier ? "disabled" : ""}>티어 ▲ (${nextTier ? TIER_LABEL[nextTier] : "-"})</button>`
+    : "";
+
+  const playerActions = editable
+    ? `<button id="actSwapArea">${area === "player" ? "PC박스로 이동" : "보드로 출전"}</button>
+       <button id="actTeraShard" ${runState.teraShards <= 0 && !isSandbox ? "disabled" : ""}>희귀 테라스탈 (${runState.teraShards})</button>
+       <button id="actSell">판매 (+${sellPrice}G)</button>`
+    : "";
+
+  const actionRow = (sandboxTierActions || playerActions)
+    ? `<div class="inspector-actions">${sandboxTierActions}${playerActions}</div>`
+    : "";
+
   box.innerHTML = `
-    <strong>${u.name}</strong> (${u.type} · ${u.size}칸 · ${TIER_LABEL[u.tier]} · 쿨 ${u.cd}s)<br/>
+    <strong>${u.name}</strong> (${area === "enemy" ? "상대 · " : ""}${u.type} · ${u.size}칸 · ${TIER_LABEL[u.tier]} · 쿨 ${u.cd}s)<br/>
     피해 ${u.dmg + u.rankBonusDmg} · 방어막 ${u.shield + u.rankBonusShield} · 회복 ${u.heal + u.rankBonusHeal} · 급소 ${Math.round(u.crit * 100)}%
     ${u.cond ? `<br/><span class="log-cond">[조건부] ${u.cond}</span>` : ""}
-    ${editable ? `<div class="inspector-actions"><button id="actSwapArea">${area === "player" ? "PC박스로 이동" : "보드로 출전"}</button><button id="actTeraShard" ${runState.teraShards <= 0 && runState.mode !== "sandbox" ? "disabled" : ""}>희귀 테라스탈 (${runState.teraShards})</button><button id="actSell">판매 (+${sellPrice}G)</button></div>` : ""}
+    ${actionRow}
   `;
+
+  if (canSandboxTier) {
+    const downBtn = document.getElementById("actTierDown");
+    const upBtn = document.getElementById("actTierUp");
+    if (downBtn && prevTier) {
+      downBtn.onclick = () => {
+        setUnitTier(u, prevTier);
+        pushLog(`[테스트] ${area === "enemy" ? "상대" : "아군"} ${u.name} → ${TIER_LABEL[u.tier]}`, "system", "log-sys");
+        renderAll();
+      };
+    }
+    if (upBtn && nextTier) {
+      upBtn.onclick = () => {
+        setUnitTier(u, nextTier);
+        pushLog(`[테스트] ${area === "enemy" ? "상대" : "아군"} ${u.name} → ${TIER_LABEL[u.tier]}`, "system", "log-sys");
+        renderAll();
+      };
+    }
+  }
   if (editable) {
     document.getElementById("actSwapArea").onclick = () => {
       const dst = area === "player" ? battle.pcBox : battle.playerBoard;
-      const cap = (runState.mode === "sandbox" || area === "player") ? MAX_SLOTS : unlockedSlotsForDay(runState.day);
+      const cap = (isSandbox || area === "player") ? MAX_SLOTS : unlockedSlotsForDay(runState.day);
       if (boardUsed(dst) + u.size > cap) { pushLog("이동할 공간이 부족합니다.", "system", "log-sys"); return; }
       arr.splice(idx, 1); dst.push(u); battle.selected = null; renderAll();
     };
     document.getElementById("actTeraShard").onclick = () => {
-      if (runState.teraShards <= 0 && runState.mode !== "sandbox") return;
+      if (runState.teraShards <= 0 && !isSandbox) return;
       const pool = TERA_TYPES.filter(t => t.id !== "none");
       u.tera = pool[Math.floor(battleRng() * pool.length)].id;
-      if (runState.mode !== "sandbox") runState.teraShards -= 1;
+      if (!isSandbox) runState.teraShards -= 1;
       pushLog(`테라스탈 부여! ${u.name} → ${u.tera}`, "system", "log-sys");
       renderAll();
     };

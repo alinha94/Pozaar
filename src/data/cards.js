@@ -326,7 +326,7 @@ const CARDS = [
     }
   },
   {
-    id: "beldum", gen: 3, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "에스퍼", size: 3, cd: 5.5, dmg: 76, shield: 72, rankType: "adj", rankDmg: 13, adjMode: "buff", cond: "3칸 코어 · 메탕→메탕구→메타그로스 정식 3단 진화",
+    id: "beldum", gen: 3, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "에스퍼", size: 3, cd: 5.5, dmg: 76, shield: 72, rankType: "adj", rankDmg: 13, adjMode: "buff", cond: "3칸 코어 · 발동마다 인접 아군 공격 기물 피해 +13 영구 강화",
     stages: {
       bronze: { name: "메탕", dexId: 374, slug: "beldum" },
       silver: { name: "메탕구", dexId: 375, slug: "metang" },
@@ -369,11 +369,11 @@ const CARDS = [
     stages: { legendary: { name: "뮤츠", dexId: 150, slug: "mewtwo" } }
   },
   {
-    id: "ho_oh", gen: 2, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "불꽃", size: 3, cd: 5.8, dmg: 185, heal: 120, burn: 22, reviveAlly: 1, gimmickTag: "재생", cond: "[재생] 파괴된 아군 1기 즉시 부활 + 성스러운불꽃",
+    id: "ho_oh", gen: 2, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "불꽃", size: 3, cd: 5.8, dmg: 185, heal: 120, burn: 22, reviveAlly: 1, gimmickTag: "재생", cond: "[재생] 파괴된 아군 1기 즉시 부활(75% 충전) + 적 화상 부여",
     stages: { legendary: { name: "칠색조", dexId: 250, slug: "ho-oh" } }
   },
   {
-    id: "giratina", gen: 4, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "고스트", size: 3, cd: 5.6, dmg: 210, selfDmg: 25, gimmickTag: "자해/파괴", cond: "[반전세계] 전투 중 자해·파괴 누적당 피해 +55",
+    id: "giratina", gen: 4, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "고스트", size: 3, cd: 5.6, dmg: 210, selfDmg: 25, gimmickTag: "반전세계", cond: "[반전세계] 발동 시 트레이너 HP 25 자해 · 아군에 자해·파괴 발생 시마다 피해 +55 & 쿨 +0.6s 충전",
     stages: { legendary: { name: "기라티나", dexId: 487, slug: "giratina" } }
   }
 ];
@@ -448,4 +448,15 @@ const TIER_COND_UPGRADE = {
     gold: { cond: "빙결 유발 시 충전 +0.75s", charge: 0.75 },
     diamond: { cond: "빙결 유발 시 충전 +1.1s", charge: 1.1 }
   }
+};
+
+
+const GIMMICK_GLOSSARY = {
+  "반전세계": "전투 중 아군 측에서 자해(HP 소모·자가 화상) 또는 기물 파괴가 발생할 때마다 피해량이 +55 영구 증가하고 쿨타임이 0.6s 충전됩니다.",
+  "파괴": "지정된 횟수만큼 발동하면 기물이 자폭하며 적에게 큰 피해와 화상을 입히고 해당 전투에서 이탈합니다.",
+  "재생": "전투 중 파괴(자폭)되어 이탈한 아군 기물을 다시 전장으로 복귀시킵니다.",
+  "자해": "발동 시 트레이너 HP를 소모하거나 자신에게 화상을 거는 대신 높은 화력이나 스탯 성장을 얻습니다.",
+  "날씨": "발동 시 6초간 해당 날씨를 전개하여 속성 위력·가속·연속 발동 시너지를 활성화합니다.",
+  "철벽반격": "현재 아군이 보유한 총 방어막 수치의 일정 비율만큼 추가 피해를 입힙니다.",
+  "탄약": "정해진 횟수만큼만 발동할 수 있으며, 잠만보 등의 재충전 효과로 탄약을 보충할 수 있습니다."
 };

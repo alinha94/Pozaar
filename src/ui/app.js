@@ -158,6 +158,9 @@ function loadRunState() {
   }
 }
 
+let hoveredMeta = null;
+const pointerPos = { x: -9999, y: -9999 };
+
 const tooltipEl = (() => {
   const el = document.createElement("div");
   el.id = "hoverTooltip";
@@ -166,17 +169,81 @@ const tooltipEl = (() => {
   return el;
 })();
 
-function positionTooltip(e) {
+function positionTooltipAt(cx, cy) {
   if (tooltipEl.classList.contains("hidden")) return;
   const pad = 14, rect = tooltipEl.getBoundingClientRect();
-  let x = e.clientX + pad, y = e.clientY + pad;
-  if (x + rect.width > window.innerWidth - 8) x = Math.max(8, e.clientX - rect.width - pad);
-  if (y + rect.height > window.innerHeight - 8) y = Math.max(8, e.clientY - rect.height - pad);
+  let x = cx + pad, y = cy + pad;
+  if (x + rect.width > window.innerWidth - 8) x = Math.max(8, cx - rect.width - pad);
+  if (y + rect.height > window.innerHeight - 8) y = Math.max(8, cy - rect.height - pad);
   tooltipEl.style.left = `${x}px`; tooltipEl.style.top = `${y}px`;
 }
 
-function showTooltip(html, e) { tooltipEl.innerHTML = html; tooltipEl.classList.remove("hidden"); positionTooltip(e); }
-function hideTooltip() { tooltipEl.classList.add("hidden"); }
+function positionTooltip(e) {
+  pointerPos.x = e.clientX;
+  pointerPos.y = e.clientY;
+  positionTooltipAt(e.clientX, e.clientY);
+}
+
+function showTooltip(html, e, meta = null) {
+  hoveredMeta = meta;
+  tooltipEl.innerHTML = html;
+  tooltipEl.classList.remove("hidden");
+  if (e) positionTooltip(e);
+  else if (pointerPos.x >= 0) positionTooltipAt(pointerPos.x, pointerPos.y);
+}
+
+function hideTooltip() {
+  hoveredMeta = null;
+  hoveredSlot = null;
+  tooltipEl.classList.add("hidden");
+}
+
+document.addEventListener("pointermove", e => {
+  pointerPos.x = e.clientX;
+  pointerPos.y = e.clientY;
+  if (tooltipEl.classList.contains("hidden")) return;
+  const target = e.target && e.target.closest ? e.target.closest("[data-tt-kind]") : null;
+  if (!target) {
+    hideTooltip();
+    updateAdjacentHighlights();
+  } else {
+    positionTooltipAt(e.clientX, e.clientY);
+  }
+}, { passive: true });
+
+document.addEventListener("pointerleave", () => {
+  hideTooltip();
+  updateAdjacentHighlights();
+});
+window.addEventListener("blur", () => {
+  hideTooltip();
+  updateAdjacentHighlights();
+});
+
+function syncHoveredTooltipLive() {
+  if (!hoveredMeta || tooltipEl.classList.contains("hidden")) return;
+  if (pointerPos.x < 0 || pointerPos.y < 0) { hideTooltip(); return; }
+  const elUnder = document.elementFromPoint(pointerPos.x, pointerPos.y);
+  const cardEl = elUnder && elUnder.closest ? elUnder.closest("[data-tt-kind]") : null;
+  if (!cardEl) {
+    hideTooltip();
+    updateAdjacentHighlights();
+    return;
+  }
+  if (hoveredMeta.kind === "unit") {
+    const uid = cardEl.getAttribute("data-tt-uid");
+    if (!uid || uid !== hoveredMeta.uid) {
+      hideTooltip();
+      updateAdjacentHighlights();
+      return;
+    }
+    const allUnits = [...battle.playerBoard, ...battle.enemyBoard, ...battle.pcBox];
+    const liveU = allUnits.find(x => x.uid === uid);
+    if (!liveU) { hideTooltip(); return; }
+    tooltipEl.innerHTML = unitTooltipHtml(liveU);
+    positionTooltipAt(pointerPos.x, pointerPos.y);
+  }
+}
 
 function dotImgHtml(src, fallback, alt, extraCls = "") {
   const fb = fallback ? `this.onerror=null;this.src='${fallback}';` : "this.style.display='none';";
@@ -191,19 +258,32 @@ function typeBadgeHtml(typeKo, showText = true) {
   return `<span class="type-pill" style="border-color:${meta.color};background:${meta.bg};color:${meta.color}">${iconTag}<span>${typeKo}</span></span>`;
 }
 
+function getGimmickExplanation(u) {
+  if (typeof GIMMICK_GLOSSARY === "undefined") return "";
+  const tags = [];
+  if (u.gimmickTag && GIMMICK_GLOSSARY[u.gimmickTag]) tags.push(`<strong>[${u.gimmickTag}]</strong> ${GIMMICK_GLOSSARY[u.gimmickTag]}`);
+  if (u.setWeather && GIMMICK_GLOSSARY["날씨"]) tags.push(`<strong>[날씨]</strong> ${GIMMICK_GLOSSARY["날씨"]}`);
+  if (u.shieldBashRatio > 0 && GIMMICK_GLOSSARY["철벽반격"]) tags.push(`<strong>[철벽반격]</strong> ${GIMMICK_GLOSSARY["철벽반격"]}`);
+  if (u.ammo !== null && GIMMICK_GLOSSARY["탄약"]) tags.push(`<strong>[탄약]</strong> ${GIMMICK_GLOSSARY["탄약"]}`);
+  return tags.join("<br/>");
+}
+
 function buildUnitActiveStatList(u) {
   const list = [];
   if (unitCanDealDamage(u)) {
     const val = u.dmg + u.rankBonusDmg;
-    list.push({ cls: "dmg", label: `피해 ${val}${u.shieldBashRatio > 0 ? ` (+방어막 ${Math.round(u.shieldBashRatio * 100)}%)` : ""}` });
+    const deltaStr = u.rankBonusDmg > 0 ? ` (+${u.rankBonusDmg})` : "";
+    list.push({ cls: "dmg", label: `피해 ${val}${deltaStr}${u.shieldBashRatio > 0 ? ` (+방어막 ${Math.round(u.shieldBashRatio * 100)}%)` : ""}` });
   }
   if (unitCanGainShield(u)) {
     const val = u.shield + u.rankBonusShield;
-    if (val > 0 || u.rankShield > 0) list.push({ cls: "shd", label: `방어막 ${val}` });
+    const deltaStr = u.rankBonusShield > 0 ? ` (+${u.rankBonusShield})` : "";
+    if (val > 0 || u.rankShield > 0) list.push({ cls: "shd", label: `방어막 ${val}${deltaStr}` });
   }
   if (unitCanHeal(u)) {
     const val = u.heal + u.rankBonusHeal;
-    list.push({ cls: "heal", label: `트레이너 HP 회복 ${val}` });
+    const deltaStr = u.rankBonusHeal > 0 ? ` (+${u.rankBonusHeal})` : "";
+    list.push({ cls: "heal", label: `트레이너 HP 회복 ${val}${deltaStr}` });
   }
   if (u.burn > 0) list.push({ cls: "dot", label: `화상 ${u.burn}` });
   if (u.poison > 0) list.push({ cls: "dot", label: `맹독 ${u.poison}` });
@@ -231,6 +311,11 @@ function unitTooltipHtml(u) {
   if (u.selfDestructAfter) extraParts.push(`${u.selfDestructAfter}회 발동 시 자폭(${u.explodeDmg})`);
   if (u.reviveAlly) extraParts.push("파괴 아군 부활");
   if (u.reloadAmmo) extraParts.push("탄약 +1 보충");
+  if (u.cardId === "giratina") {
+    const cCount = (battle.chaosCount && battle.chaosCount[u.side]) || 0;
+    extraParts.push(`현재 반전세계 누적 ${cCount}회 (+${cCount * 55} 피해)`);
+  }
+  const glossaryHtml = getGimmickExplanation(u);
 
   return `
     <div class="tt-head">
@@ -246,6 +331,7 @@ function unitTooltipHtml(u) {
     ${u.tera !== "none" ? `<div class="tt-row">테라스탈: ${teraLabel}</div>` : ""}
     ${u.ammo !== null ? `<div class="tt-row">탄약 ${u.ammo}/${u.maxAmmo ?? u.ammo}</div>` : ""}
     ${u.cond ? `<div class="tt-cond">${u.cond}</div>` : ""}
+    ${glossaryHtml ? `<div class="tt-glossary">${glossaryHtml}</div>` : ""}
   `;
 }
 
@@ -587,11 +673,23 @@ function buildSurfaceStatPills(u) {
   const totalDmg = u.dmg + u.rankBonusDmg;
   const totalShd = u.shield + u.rankBonusShield;
   const totalHeal = u.heal + u.rankBonusHeal;
-  if (totalDmg > 0) pills.push(`<span class="sp-pill dmg">⚔${totalDmg}</span>`);
-  if (totalShd > 0) pills.push(`<span class="sp-pill shd">🛡${totalShd}</span>`);
-  if (totalHeal > 0) pills.push(`<span class="sp-pill heal">💚${totalHeal}</span>`);
+  if (totalDmg > 0) {
+    const dTag = u.rankBonusDmg > 0 ? `<span class="delta-up">+${u.rankBonusDmg}</span>` : "";
+    pills.push(`<span class="sp-pill dmg">⚔${totalDmg}${dTag}</span>`);
+  }
+  if (totalShd > 0) {
+    const sTag = u.rankBonusShield > 0 ? `<span class="delta-up">+${u.rankBonusShield}</span>` : "";
+    pills.push(`<span class="sp-pill shd">🛡${totalShd}${sTag}</span>`);
+  }
+  if (totalHeal > 0) {
+    const hTag = u.rankBonusHeal > 0 ? `<span class="delta-up">+${u.rankBonusHeal}</span>` : "";
+    pills.push(`<span class="sp-pill heal">💚${totalHeal}${hTag}</span>`);
+  }
   if (u.burn > 0) pills.push(`<span class="sp-pill dot">🔥${u.burn}</span>`);
   if (u.poison > 0) pills.push(`<span class="sp-pill dot">☠${u.poison}</span>`);
+  if (u.burnStacks > 0) pills.push(`<span class="sp-pill dot">화상${Math.ceil(u.burnStacks)}</span>`);
+  if (u.poisonStacks > 0) pills.push(`<span class="sp-pill dot">중독${Math.ceil(u.poisonStacks)}</span>`);
+  if (u.hasteTimer > 0) pills.push(`<span class="sp-pill tag">⚡가속</span>`);
   if (u.selfDestructAfter > 0) {
     pills.push(`<span class="sp-pill tag">파괴 ${u.castsThisBattle}/${u.selfDestructAfter}</span>`);
   } else if (u.gimmickTag) {
@@ -619,7 +717,13 @@ function renderUnitCard(u, area, idx, targetArray) {
     u.hasteTimer > 0 ? "status-haste" : "", u.lunge ? "lunge" : "", u.critFlash ? "crit-flash" : ""
   ].filter(Boolean).join(" ");
   card.draggable = area === "player" || area === "pc";
+  card.setAttribute("data-tt-kind", "unit");
+  card.setAttribute("data-tt-uid", u.uid);
+  const activeToast = (u.lastDelta && battle.time <= u.lastDelta.until)
+    ? `<div class="unit-delta-toast" style="color:${u.lastDelta.color};border-color:${u.lastDelta.color}">${u.lastDelta.text}</div>`
+    : "";
   card.innerHTML = `
+    ${activeToast}
     <div class="card-top-bar">
       <div class="card-name-group">
         <span class="tier-dot ${u.tier}"></span>
@@ -637,7 +741,7 @@ function renderUnitCard(u, area, idx, targetArray) {
   card.addEventListener("mouseenter", e => {
     hoveredSlot = { area, idx };
     updateAdjacentHighlights();
-    showTooltip(unitTooltipHtml(u), e);
+    showTooltip(unitTooltipHtml(u), e, { kind: "unit", uid: u.uid });
   });
   card.addEventListener("mousemove", positionTooltip);
   card.addEventListener("mouseleave", () => {
@@ -762,6 +866,7 @@ function renderInspector() {
     <strong>${u.name}</strong> (${area === "enemy" ? "상대 · " : ""}${u.gen || 1}세대 · ${u.type} · ${u.size}칸 · ${TIER_LABEL[u.tier]} · 쿨 ${u.cd}s · ${u.scaleMode === "cooldown" ? "쿨타임 단축형" : "출력 강화형"})
     ${statsRowHtml}
     ${u.cond ? `<span class="log-cond">${u.cond}</span>` : ""}
+    ${getGimmickExplanation(u) ? `<div class="tt-glossary" style="margin-top:6px;">${getGimmickExplanation(u)}</div>` : ""}
     ${actionRow}
   `;
 
@@ -814,7 +919,7 @@ function renderPassivesAndLoot() {
 
   const pool = document.getElementById("passivePool"); pool.innerHTML = "";
   pList.forEach(p => {
-    const btn = document.createElement("button"); btn.className = "passive-chip";
+    const btn = document.createElement("button"); btn.className = "passive-chip"; btn.setAttribute("data-tt-kind", "passive");
     btn.innerHTML = `<span class="chip-top">${dotImgHtml(p.img, p.fallback, p.name)}<span>${p.name}</span></span><span class="chip-desc">${p.desc}</span><span class="chip-cost">판매 +2G</span>`;
     const pTt = `<div class="tt-head">${dotImgHtml(p.img, p.fallback, p.name)}<div><div class="tt-title">${p.name}</div><div class="tt-sub">장착 중 · 판매 +2G</div></div></div><div class="tt-row">${p.desc}</div>`;
     btn.onmouseenter = e => showTooltip(pTt, e);
@@ -870,7 +975,7 @@ function renderShop() {
       const stg = resolveStage(base, off.tier);
       const urls = spriteUrlsForStage(base, off.tier, false);
       const sCls = base.size === 1 ? "s1" : base.size === 3 ? "s3" : "s2";
-      btn.className = `pool-card size-${base.size} tier-${off.tier}`;
+      btn.className = `pool-card size-${base.size} tier-${off.tier}`; btn.setAttribute("data-tt-kind", "offer");
       btn.innerHTML = `
         ${dotImgHtml(urls.primary, urls.fallback, stg.name, "offer-sprite")}
         <strong>${stg.name}</strong>
@@ -901,7 +1006,7 @@ function renderShop() {
         renderAll();
       };
     } else if (off.kind === "passive") {
-      const p = off.passive; btn.className = "pool-card size-2";
+      const p = off.passive; btn.className = "pool-card size-2"; btn.setAttribute("data-tt-kind", "passive");
       btn.innerHTML = `${dotImgHtml(p.img, p.fallback, p.name, "offer-sprite")}<strong>${p.name}</strong><span class="chip-desc">${p.desc}</span><span class="muted num-font">트레이너 기술 · ${off.cost}G</span>`;
       const pTt = `<div class="tt-head">${dotImgHtml(p.img, p.fallback, p.name, "tt-art")}<div><div class="tt-title">${p.name}</div><div class="tt-sub">트레이너 기술 · ${off.cost}G</div></div></div><div class="tt-row">${p.desc}</div><div class="tt-sub">클릭하여 장착 (최대 4개)</div>`;
       btn.onmouseenter = e => showTooltip(pTt, e);
@@ -937,6 +1042,58 @@ function renderLog() {
   box.innerHTML = battle.logs.filter(l => activeCats.has(l.cat)).map(l => `<div class="${l.cls}">[${l.time}s] ${l.msg}</div>`).join("");
 }
 
+function renderSingleSideMeter(elId, side, board, curShield) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  if (!board.length) { el.innerHTML = ""; return; }
+  const sideStats = board.map(u => ({ u, st: battle.stats[u.uid] || { dmg: 0, shield: 0, heal: 0, casts: 0, crits: 0 } }));
+  const totalDmg = sideStats.reduce((s, x) => s + x.st.dmg, 0);
+  const totalShd = sideStats.reduce((s, x) => s + x.st.shield, 0);
+  const totalHeal = sideStats.reduce((s, x) => s + x.st.heal, 0);
+  const dps = battle.time > 0.1 ? (totalDmg / battle.time).toFixed(1) : "0.0";
+  const burnSum = Math.round(board.reduce((s, u) => s + (u.burnStacks || 0), 0));
+  const poisonSum = Math.round(board.reduce((s, u) => s + (u.poisonStacks || 0), 0));
+  const chaos = (battle.chaosCount && battle.chaosCount[side]) || 0;
+  const hasGiratina = board.some(u => u.cardId === "giratina");
+  const maxUnitVal = Math.max(1, ...sideStats.map(x => x.st.dmg + x.st.shield + x.st.heal));
+
+  const chipsHtml = sideStats.map(({ u, st }) => {
+    const base = CARDS.find(c => c.id === u.cardId) || CARDS[0];
+    const urls = spriteUrlsForStage(base, u.tier, u.tera !== "none");
+    const contrib = st.dmg + st.shield + st.heal;
+    const pct = Math.min(100, Math.round((contrib / maxUnitVal) * 100));
+    const nums = [];
+    if (st.dmg > 0 || unitCanDealDamage(u)) nums.push(`⚔${st.dmg}`);
+    if (st.shield > 0 || unitCanGainShield(u)) nums.push(`🛡${st.shield}`);
+    if (st.heal > 0 || unitCanHeal(u)) nums.push(`💚${st.heal}`);
+    if (!nums.length) nums.push(`발동 ${st.casts}회`);
+    return `
+      <div class="m-unit-chip">
+        <div class="m-unit-top">
+          <span class="m-unit-name">${dotImgHtml(urls.primary, urls.fallback, u.name)}<span>${u.name}</span></span>
+          <span class="m-unit-nums">${nums.join(" ")}</span>
+        </div>
+        <div class="m-unit-bar"><div style="width:${pct}%"></div></div>
+      </div>
+    `;
+  }).join("");
+
+  el.innerHTML = `
+    <div class="meter-summary-row">
+      <div class="meter-totals">
+        <span class="m-stat dmg">⚔ 누적 피해 ${totalDmg}</span>
+        <span class="m-stat dps">DPS ${dps}/s</span>
+        <span class="m-stat shd">🛡 방어막 ${Math.round(curShield)} (누적 ${totalShd})</span>
+        <span class="m-stat heal">💚 누적 회복 ${totalHeal}</span>
+        ${burnSum > 0 ? `<span class="m-stat dmg">🔥 화상 ${burnSum}</span>` : ""}
+        ${poisonSum > 0 ? `<span class="m-stat chaos">☠ 맹독 ${poisonSum}</span>` : ""}
+        ${(hasGiratina || chaos > 0) ? `<span class="m-stat chaos">🌀 반전세계 ${chaos}회 (+${chaos * 55}⚔)</span>` : ""}
+      </div>
+    </div>
+    <div class="meter-units-row">${chipsHtml}</div>
+  `;
+}
+
 function renderCombatStatusBadges() {
   const makeBadges = (shield, board) => {
     const burnSum = Math.round(board.reduce((s, u) => s + (u.burnStacks || 0), 0));
@@ -949,6 +1106,8 @@ function renderCombatStatusBadges() {
   };
   document.getElementById("playerStatusBadges").innerHTML = makeBadges(battle.playerShield, battle.playerBoard);
   document.getElementById("enemyStatusBadges").innerHTML = makeBadges(battle.enemyShield, battle.enemyBoard);
+  renderSingleSideMeter("enemyCombatMeter", "enemy", battle.enemyBoard, battle.enemyShield);
+  renderSingleSideMeter("playerCombatMeter", "player", battle.playerBoard, battle.playerShield);
 }
 
 function syncScreens() {
@@ -1000,6 +1159,7 @@ function renderAll() {
   document.getElementById("statusBanner").textContent = battle.running ? (battle.paused ? "일시정지" : "전투 중") : (runState.mode === "sandbox" ? "테스트 대기" : (runState.doorPicked ? (battle.enemyBoard.length ? "전투 대기" : "조우 진행 중") : "문을 선택하세요"));
   document.getElementById("riftBadge").classList.toggle("hidden", !battle.riftActive);
   document.querySelector(".arena-card").classList.toggle("rift-active", battle.riftActive);
+  syncHoveredTooltipLive();
 }
 
 function renderPokedex() {

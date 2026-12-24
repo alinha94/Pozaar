@@ -77,3 +77,15 @@ function tickCanvasFx(dt, weather) {
     ctx.restore();
   }
 }
+
+
+function spawnUnitFloatingDelta(uid, text, color = "#fde047") {
+  const canvas = document.getElementById("fxCanvas");
+  const card = document.querySelector(`.unit-card[data-tt-uid="${uid}"]`);
+  if (!canvas || !card) return;
+  const cRect = canvas.getBoundingClientRect();
+  const uRect = card.getBoundingClientRect();
+  const x = (uRect.left - cRect.left) + uRect.width * 0.5 + (Math.random() - 0.5) * 16;
+  const y = (uRect.top - cRect.top) + 14;
+  fxState.popups.push({ text, x, y, vy: -28, life: 0.9, maxLife: 0.9, color });
+}

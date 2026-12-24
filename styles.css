@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg-deep: #07090f;
   --bg-mid: #0e1320;
   --panel-top: rgba(23, 29, 46, 0.95);
@@ -721,3 +722,142 @@ button.ornate-btn {
 .ist-pill.heal { border-color: rgba(52, 211, 153, 0.55); color: #a7f3d0; }
 .ist-pill.dot { border-color: rgba(251, 146, 60, 0.55); color: #fed7aa; }
 .ist-pill.crit { border-color: rgba(250, 204, 21, 0.55); color: #fef08a; }
+
+/* Fix Light-Mode Browser Dropdown White-on-White */
+select {
+  background-color: #151d2e;
+  color: #f4f7fc;
+}
+select option, select optgroup {
+  background-color: #151d2e;
+  color: #f4f7fc;
+}
+
+/* Real-Time Combat Delta Badges on Cards */
+.sp-pill .delta-up {
+  color: #fef08a;
+  font-weight: 900;
+  margin-left: 2px;
+}
+.unit-delta-toast {
+  position: absolute;
+  top: -8px;
+  right: 4px;
+  z-index: 12;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.95);
+  border: 1px solid #fde047;
+  font-family: var(--font-num);
+  font-size: 10px;
+  font-weight: 700;
+  color: #fef08a;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+
+/* Bazaar-Style Top & Bottom Live Combat Telemetry Bar */
+.combat-meter-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, rgba(11, 16, 28, 0.94), rgba(16, 22, 38, 0.94));
+  border: 1px solid rgba(212, 168, 79, 0.28);
+  position: relative;
+  z-index: 8;
+}
+.enemy-meter { margin-bottom: 6px; border-color: rgba(251, 113, 133, 0.32); }
+.player-meter { margin-top: 6px; border-color: rgba(52, 211, 153, 0.32); }
+
+.meter-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+.meter-totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.m-stat {
+  font-family: var(--font-num);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid #2d3f5e;
+}
+.m-stat.dmg { color: #fda4af; border-color: rgba(244, 63, 94, 0.45); }
+.m-stat.dps { color: #fde047; border-color: rgba(250, 204, 21, 0.45); }
+.m-stat.shd { color: #bae6fd; border-color: rgba(56, 189, 248, 0.45); }
+.m-stat.heal { color: #a7f3d0; border-color: rgba(52, 211, 153, 0.45); }
+.m-stat.chaos { color: #e9d5ff; border-color: rgba(192, 132, 252, 0.5); }
+
+.meter-units-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 6px;
+}
+.m-unit-chip {
+  background: rgba(19, 27, 45, 0.9);
+  border: 1px solid #2b3c59;
+  border-radius: 8px;
+  padding: 4px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+}
+.m-unit-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.m-unit-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.m-unit-name img { width: 18px; height: 18px; object-fit: contain; image-rendering: pixelated; }
+.m-unit-nums {
+  font-family: var(--font-num);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.m-unit-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: #070b14;
+  overflow: hidden;
+}
+.m-unit-bar > div {
+  height: 100%;
+  background: linear-gradient(90deg, #f59e0b, #fb7185);
+  transition: width 0.12s ease;
+}
+.tt-glossary {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(192, 132, 252, 0.12);
+  border: 1px solid rgba(192, 132, 252, 0.35);
+  color: #e9d5ff;
+  font-size: 11px;
+  line-height: 1.45;
+}

@@ -20,7 +20,7 @@
         <strong class="logo-ko">포자르</strong>
         <span class="logo-en">POZAAR</span>
       </div>
-      <span class="badge version-badge">v0.2 RENEWAL</span>
+      <span class="badge version-badge">v0.3</span>
       <span class="notice">1~4세대 · 비영리 팬 프로젝트</span>
     </div>
     <div class="controls">
@@ -50,7 +50,7 @@
       </div>
       <div class="mode-switch-row">
         <button id="modeJourneyBtn" class="mode-btn active" type="button">
-          <strong>⚔️ 여정 모드 (v0.2)</strong>
+          <strong>⚔️ 여정 모드 (v0.3)</strong>
           <span>무결성 검증 · 체크섬 세이브 · 바자르식 상점 루프</span>
         </button>
         <button id="modeSandboxBtn" class="mode-btn" type="button">
@@ -132,6 +132,7 @@
               <strong id="enemyHpText" class="num-font">HP 1200 / 1200</strong>
             </div>
           </div>
+          <div id="enemyCombatMeter" class="combat-meter-strip enemy-meter"></div>
           <div id="enemyGrid" class="board-grid" data-side="enemy"></div>
         </div>
 
@@ -150,6 +151,7 @@
           </div>
         </div>
         <div id="playerGrid" class="board-grid board-slots-10" data-side="player"></div>
+        <div id="playerCombatMeter" class="combat-meter-strip player-meter"></div>
 
         <div class="side-header" style="margin-top:12px;">
           <span>📦 PC 박스 (보관함 · 보드 ↔ 박스 이동 · 도핑약 드래그 또는 클릭 사용)</span>

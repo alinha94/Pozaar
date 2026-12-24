@@ -1,4 +1,13 @@
 
+function notifyUnitDelta(u, text, color = "#fde047") {
+  if (!u || !text) return;
+  u.lastDelta = { text, color, until: battle.time + 1.15 };
+  if (typeof spawnUnitFloatingDelta === "function") {
+    spawnUnitFloatingDelta(u.uid, text, color);
+  }
+}
+
+
 function unitCanDealDamage(u) {
   return !!u && (u.dmg > 0 || u.rankBonusDmg > 0 || u.rankDmg > 0 || u.shieldBashRatio > 0 || u.explodeDmg > 0);
 }
@@ -231,6 +240,7 @@ function chargeUnit(u, sec, sourceLabel) {
   if (u.freezeTimer > 0 || u.destroyed) return;
   u.progress = Math.min(u.cd, u.progress + sec);
   if (sourceLabel) pushLog(`[조건부] ${sourceLabel} → ${u.name} 충전 +${sec.toFixed(1)}s`, "cond", "log-cond");
+  notifyUnitDelta(u, `⚡+${sec.toFixed(1)}s`, "#38bdf8");
 }
 
 function reviveDestroyedAlly(side, sourceLabel) {
@@ -240,6 +250,7 @@ function reviveDestroyedAlly(side, sourceLabel) {
   dead.destroyed = false;
   dead.castsThisBattle = 0;
   dead.progress = dead.cd * 0.75;
+  notifyUnitDelta(dead, "✨부활!", "#34d399");
   pushLog(`[재생] ${sourceLabel} → ${dead.name} 부활 및 75% 충전!`, "cond", "log-cond");
   return true;
 }
@@ -250,6 +261,7 @@ function registerChaosEvent(side, label) {
   allies.forEach(u => {
     if (!u.destroyed && u.cardId === "giratina") {
       u.rankBonusDmg += 55;
+      notifyUnitDelta(u, `🌀+55⚔`, "#c084fc");
       chargeUnit(u, 0.6, `${label} (기라티나 반전세계 +55)`);
     }
   });
@@ -271,7 +283,7 @@ function emitEvent(ev, side, actorUid) {
       if (Math.abs(actorIdx - idx) === 1 && (u.cardId === "pikachu" || u.cardId === "riolu")) {
         chargeUnit(u, u.chargeBonus || 0.45, `${u.name} 인접 반응`);
       }
-      if (u.rankType === "react_haste" && u.hasteTimer > 0) u.rankBonusDmg += u.rankDmg;
+      if (u.rankType === "react_haste" && u.hasteTimer > 0) { u.rankBonusDmg += u.rankDmg; notifyUnitDelta(u, `+${u.rankDmg}⚔`, "#fb7185"); }
     }
     if (ev === "burn_applied" && u.cardId === "charmander") chargeUnit(u, u.chargeBonus || 0.3, `${u.name} 화상 반응`);
     if (ev === "shield_gained" && u.cardId === "onix") chargeUnit(u, u.chargeBonus || 0.55, `${u.name} 방어막 반응`);
@@ -283,6 +295,7 @@ function emitEvent(ev, side, actorUid) {
     if (ev === "hp_damage" && u.cardId === "machop") {
       chargeUnit(u, u.chargeBonus || 0.35, `${u.name} 근성`);
       u.rankBonusDmg += u.rankDmg;
+      notifyUnitDelta(u, `+${u.rankDmg}⚔`, "#fb7185");
     }
   });
 
@@ -406,6 +419,7 @@ function castOnce(u, allies, enemies, isPlayer, hitIdx) {
     if (ammoTargets.length) {
       const target = ammoTargets[0];
       target.ammo = Math.min(target.maxAmmo, target.ammo + u.reloadAmmo);
+      notifyUnitDelta(target, `탄약+${u.reloadAmmo}`, "#fde047");
       pushLog(`${u.name} → ${target.name} 탄약 +${u.reloadAmmo} 보충!`, "cond", "log-cond");
     }
   }
@@ -414,9 +428,9 @@ function castOnce(u, allies, enemies, isPlayer, hitIdx) {
   }
 
   // 랭크업 성장
-  if (u.rankType === "self") { u.rankBonusDmg += u.rankDmg; u.rankBonusShield += u.rankShield; }
-  else if (u.rankType === "adj") { const idx = allies.indexOf(u); [idx - 1, idx + 1].forEach(i => { if (allies[i] && !allies[i].destroyed) allies[i].rankBonusDmg += u.rankDmg; }); }
-  else if (u.rankType === "team") { allies.forEach(a => { if (unitCanHeal(a)) a.rankBonusHeal += u.rankHeal; a.poisonStacks = Math.max(0, a.poisonStacks - 4); }); }
+  if (u.rankType === "self") { u.rankBonusDmg += u.rankDmg; u.rankBonusShield += u.rankShield; if (u.rankDmg > 0) notifyUnitDelta(u, `+${u.rankDmg}⚔`, "#fb7185"); else if (u.rankShield > 0) notifyUnitDelta(u, `+${u.rankShield}🛡`, "#38bdf8"); }
+  else if (u.rankType === "adj") { const idx = allies.indexOf(u); [idx - 1, idx + 1].forEach(i => { if (allies[i] && !allies[i].destroyed) { allies[i].rankBonusDmg += u.rankDmg; notifyUnitDelta(allies[i], `+${u.rankDmg}⚔`, "#fde047"); } }); }
+  else if (u.rankType === "team") { allies.forEach(a => { if (unitCanHeal(a)) { a.rankBonusHeal += u.rankHeal; notifyUnitDelta(a, `+${u.rankHeal}💚`, "#34d399"); } a.poisonStacks = Math.max(0, a.poisonStacks - 4); }); }
 
   emitEvent("ally_cast", side, u.uid);
 }

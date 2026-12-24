@@ -1,3 +1,15 @@
+
+let battleRng = Math.random;
+function setBattleSeed(seed) {
+  let a = (Number(seed) >>> 0) || 0x9e3779b9;
+  battleRng = function () {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 const MAX_SLOTS = 10;
 const COOL_FLOOR = 1.0;
 const ICD_SEC = 0.25;
@@ -17,7 +29,7 @@ function makeUnit(cardId, side, tierOverride, tera = "none") {
   const stg = resolveStage(base, tier);
   const tierIdx = Math.max(0, TIERS.indexOf(tier) - TIERS.indexOf(base.startTier));
   const scale = Math.pow(1.22, tierIdx);
-  const uid = `${side}_${base.id}_${Math.random().toString(36).slice(2, 7)}`;
+  const uid = `${side}_${base.id}_${battleRng().toString(36).slice(2, 7)}`;
   battle.stats[uid] = { name: stg.name, side, dmg: 0, heal: 0, shield: 0, casts: 0, crits: 0 };
   return {
     uid, side, cardId: base.id, itemSlug: base.itemSlug || null, name: stg.name, type: base.type, size: base.size,
@@ -129,7 +141,7 @@ function castOnce(u, allies, enemies, isPlayer, hitIdx) {
   const evioMult = hasPassive(side, "eviolite") ? 1.35 : 1;
   const sunBoost = (side === "player" && battle.playerWeather === "sun") ? 1.25 : 1;
 
-  const isCrit = Math.random() < (u.crit + (u.tera === "fighting" ? 0.5 : 0));
+  const isCrit = battleRng() < (u.crit + (u.tera === "fighting" ? 0.5 : 0));
   const critMult = isCrit ? 2 : 1;
 
   if (st) { st.casts += 1; if (isCrit) st.crits += 1; }
@@ -150,21 +162,21 @@ function castOnce(u, allies, enemies, isPlayer, hitIdx) {
   }
   if (u.burn > 0 && enemies.length) {
     const b = Math.round(u.burn * sunBoost * (u.tera === "fire" ? 1.2 : 1) * critMult);
-    const t = enemies[Math.floor(Math.random() * enemies.length)];
+    const t = enemies[Math.floor(battleRng() * enemies.length)];
     t.burnStacks += b;
     pushLog(`${u.name} → ${t.name} 화상 +${b}`, "status");
     emitEvent("burn_applied", side, u.uid);
   }
   if (u.poison > 0 && enemies.length) {
     const p = Math.round(u.poison * (u.tera === "poison" ? 1.15 : 1) * critMult);
-    const t = enemies[Math.floor(Math.random() * enemies.length)];
+    const t = enemies[Math.floor(battleRng() * enemies.length)];
     t.poisonStacks += p;
     pushLog(`${u.name} → ${t.name} 맹독 +${p}`, "status");
   }
   if (u.freeze > 0 && enemies.length) {
     const pool = enemies.filter(e => !e.immuneCC && e.tera !== "ghost");
     if (pool.length) {
-      const t = pool[Math.floor(Math.random() * pool.length)];
+      const t = pool[Math.floor(battleRng() * pool.length)];
       t.freezeTimer = Math.max(t.freezeTimer, u.freeze);
       pushLog(`${u.name} → ${t.name} 빙결 ${u.freeze}s`, "status");
       emitEvent("freeze_applied", side, u.uid);

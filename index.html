@@ -30,8 +30,12 @@
   <main class="container">
     <section id="starterScreen" class="panel starter-card">
       <div class="panel-head">
-        <h2>1단계 · 트레이너 선택</h2>
-        <span class="muted">시작 포켓몬 없음 · 상점 주력 타입 가중치 적용</span>
+        <h2>1단계 · 트레이너 및 모드 선택</h2>
+        <span class="muted">여정 모드(무결성 검증 적용) · 테스트 모드(샌드박스 분리)</span>
+      </div>
+      <div class="mode-switch-row">
+        <button id="modeJourneyBtn" class="mode-btn active" type="button">여정 모드 (v0.1)</button>
+        <button id="modeSandboxBtn" class="mode-btn" type="button">테스트 모드 (샌드박스)</button>
       </div>
       <div id="trainerCardsGrid" class="trainer-cards-grid"></div>
       <div class="starter-footer">
@@ -46,6 +50,7 @@
 
         <div class="run-hud">
           <div class="hud-left">
+            <span class="hud-pill">모드 <strong id="modeText">여정</strong></span>
             <span class="hud-pill">트레이너 <strong id="trainerNameText">-</strong></span>
             <span class="hud-pill">Day <strong id="dayText">1</strong> · <strong id="hourText">1시 조우</strong></span>
             <span class="hud-pill">Lv.<strong id="levelText">1</strong> (EXP <strong id="expText">0/3</strong>)</span>
@@ -55,23 +60,40 @@
           </div>
           <div class="hud-actions">
             <button id="btnUpgradeChoice" class="hidden">강화 선택지 열기</button>
+            <button id="btnSaveRun">세이브</button>
+            <button id="btnLoadRun">로드</button>
             <button id="btnChangeTrainer">트레이너 변경</button>
           </div>
         </div>
 
-        <div id="encounterBar" class="encounter-bar"></div>
-              <section id="shopPanel" class="door-inline-stage hidden">
-        <div class="door-stage-head">
-          <h3 id="shopTitle">조우</h3>
-          <div class="filter-bar">
-            <button id="btnReroll" class="hidden">리롤 (2G)</button>
-            <button id="btnClaimEvent" class="primary hidden">강화 선택지 열기</button>
-            <button id="btnSkipEncounter">다음 시간으로</button>
-          </div>
+        <div id="sandboxBar" class="sandbox-bar hidden">
+          <strong>테스트 모드 도구:</strong>
+          <select id="sandboxCardSelect" aria-label="테스트 기물"></select>
+          <select id="sandboxTierSelect" aria-label="테스트 등급">
+            <option value="bronze">브론즈</option>
+            <option value="silver">실버</option>
+            <option value="gold">골드</option>
+            <option value="diamond">다이아</option>
+            <option value="legendary">레전더리</option>
+          </select>
+          <button id="btnSandboxAddUnit" type="button">아군 배치</button>
+          <button id="btnSandboxAddEnemy" type="button">상대 배치</button>
+          <button id="btnSandboxClearEnemy" type="button">상대 비우기</button>
         </div>
-        <div id="encounterDesc" class="muted" style="margin-bottom:8px;"></div>
-        <div id="poolGrid" class="pool-grid"></div>
-      </section>
+
+        <div id="encounterBar" class="encounter-bar"></div>
+        <section id="shopPanel" class="door-inline-stage hidden">
+          <div class="door-stage-head">
+            <h3 id="shopTitle">조우</h3>
+            <div class="filter-bar">
+              <button id="btnReroll" class="hidden">리롤 (2G)</button>
+              <button id="btnClaimEvent" class="primary hidden">강화 선택지 열기</button>
+              <button id="btnSkipEncounter">다음 시간으로</button>
+            </div>
+          </div>
+          <div id="encounterDesc" class="muted" style="margin-bottom:8px;"></div>
+          <div id="poolGrid" class="pool-grid"></div>
+        </section>
 
         <div class="passive-row">
           <div><strong>내 기술:</strong> <span id="playerPassives"></span></div>
@@ -110,8 +132,6 @@
         </div>
         <div id="pcBoxGrid" class="board-grid board-slots-10 pc-box-grid"></div>
       </section>
-
-
 
       <section class="split-grid">
         <section class="panel">

@@ -266,3 +266,13 @@ dialog { background: var(--panel); color: var(--text); border: 1px solid var(--l
 .passive-chip .chip-top { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
 .passive-chip .chip-desc { font-size: 11px; color: #cbd5e1; }
 .passive-chip .chip-cost { font-size: 10px; color: var(--gold); }
+
+.mode-switch-row { display: flex; gap: 8px; margin-bottom: 12px; }
+.mode-btn { flex: 1; padding: 10px; font-weight: 700; }
+.mode-btn.active { border-color: var(--gold); background: rgba(247, 201, 72, 0.16); color: #fef08a; }
+.sandbox-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin-top: 10px; padding: 10px 12px; border-radius: 10px;
+  background: rgba(56, 189, 248, 0.1); border: 1px dashed rgba(56, 189, 248, 0.5);
+  position: relative; z-index: 9; font-size: 12px;
+}

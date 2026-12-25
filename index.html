@@ -20,11 +20,12 @@
         <strong class="logo-ko">포자르</strong>
         <span class="logo-en">POZAAR</span>
       </div>
-      <span class="badge version-badge">v0.6</span>
+      <span class="badge version-badge">v0.7</span>
       <span class="notice">1~4세대 · 비영리 팬 프로젝트</span>
     </div>
     <div class="controls">
       <button id="btnPokedex" class="ornate-btn">📖 포켓몬 도감</button>
+      <button id="btnGlossary" class="ornate-btn">📘 용어 사전</button>
       <button id="btnStart" class="primary hidden">▶ 전투 시작</button>
       <button id="btnPause" class="hidden">⏸ 일시정지</button>
       <button id="btnReset">↺ 새 여정</button>
@@ -50,7 +51,7 @@
       </div>
       <div class="mode-switch-row">
         <button id="modeJourneyBtn" class="mode-btn active" type="button">
-          <strong>⚔️ 여정 모드 (v0.6)</strong>
+          <strong>⚔️ 여정 모드 (v0.7)</strong>
           <span>무결성 검증 · 체크섬 세이브 · 바자르식 상점 루프</span>
         </button>
         <button id="modeSandboxBtn" class="mode-btn" type="button">
@@ -234,6 +235,28 @@
       <input id="dexSearchInput" type="search" placeholder="포켓몬 이름·타입·기믹 검색..." />
     </div>
     <div id="pokedexGrid" class="pokedex-grid"></div>
+  </dialog>
+
+
+  <dialog id="glossaryDialog" class="ornate-dialog pokedex-dialog">
+    <div class="panel-head">
+      <div>
+        <span class="eyebrow">POZAAR KEYWORD CODEX</span>
+        <h3 style="margin:2px 0 0;">용어 · 키워드 사전</h3>
+      </div>
+      <form method="dialog"><button>닫기 ✕</button></form>
+    </div>
+    <div class="dex-filters">
+      <select id="glossaryCatFilter">
+        <option value="all">전체 분류</option>
+        <option value="rule">등급 · 기본 규칙</option>
+        <option value="trainer">트레이너 본체 효과</option>
+        <option value="unit">기물 대상 효과</option>
+        <option value="special">고유 · 환경 규칙</option>
+      </select>
+      <input id="glossarySearchInput" type="search" placeholder="용어·키워드 검색 (예: 반전세계, 재생, 혼란)..." />
+    </div>
+    <div id="glossaryGrid" class="glossary-grid"></div>
   </dialog>
 
   <script src="src/data/cards.js"></script>

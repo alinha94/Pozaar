@@ -6,6 +6,37 @@ function notifyUnitDelta(u, text, color = "#fde047") {
   }
 }
 
+function getUnitEffectiveShield(u) {
+  if (!u) return 0;
+  const baseVal = u.shield + u.rankBonusShield;
+  if (baseVal > 0) return u.tera === "steel" ? Math.round(baseVal * 1.4) : baseVal;
+  return u.tera === "steel" ? 35 : 0;
+}
+
+function getUnitEffectiveBurn(u) {
+  if (!u) return 0;
+  if (u.burn > 0) return u.tera === "fire" ? Math.round(u.burn * 1.2) : u.burn;
+  return u.tera === "fire" ? 6 : 0;
+}
+
+function getUnitEffectivePoison(u) {
+  if (!u) return 0;
+  if (u.poison > 0) return u.tera === "poison" ? Math.round(u.poison * 1.15) : u.poison;
+  return u.tera === "poison" ? 5 : 0;
+}
+
+function getUnitEffectiveConfusion(u) {
+  if (!u) return 0;
+  if (u.confusion > 0) return u.confusion;
+  return u.tera === "ghost" ? 14 : 0;
+}
+
+function getUnitEffectiveCd(u) {
+  if (!u) return 4.0;
+  const raw = u.tera === "electric" ? (u.cd / 1.15) : u.cd;
+  return Number(Math.max(0.85, raw).toFixed(2));
+}
+
 function unitCanDealDamage(u) {
   return !!u && (u.dmg > 0 || u.rankBonusDmg > 0 || u.rankDmg > 0 || u.explodeDmg > 0);
 }
@@ -35,20 +66,21 @@ const COOL_FLOOR = 1.0;
 const ICD_SEC = 0.25;
 
 const battle = {
-  running: false, paused: false, time: 0, riftActive: false,
+  running: false, paused: false, time: 0,
+  riftWarned: false, riftActive: false, riftTickTimer: 0, riftTickCount: 0, riftTimeoutWin: false,
   playerHp: 1200, enemyHp: 1200, playerMaxHp: 1200, enemyMaxHp: 1200,
   playerShield: 0, enemyShield: 0,
   playerBurn: 0, enemyBurn: 0,
   playerPoison: 0, enemyPoison: 0,
   burnTickTimer: 0, poisonTickTimer: 0,
-  playerWeather: "none", playerWeatherLeft: 0,
-  enemyWeather: "none", enemyWeatherLeft: 0,
+  weather: "none", weatherLeft: 0,
   playerPassives: [], enemyPassives: [],
   playerBoard: [], enemyBoard: [], pcBox: [],
-  chaosCount: { player: 0, enemy: 0 },
+  pendingActions: [],
   reviveOrbUsed: { player: false, enemy: false },
   focusSashUsed: { player: false, enemy: false },
-  selected: null, logs: [], stats: {}, lastEventAt: {}, leftoversTimer: 0
+  leftoversTimer: { player: 0, enemy: 0 },
+  selected: null, logs: [], stats: {}, lastEventAt: {}
 };
 
 const TIER_OUTPUT_MULT = {
@@ -97,34 +129,53 @@ function applyTierCondUpgrade(u, newTier) {
   }
 }
 
+function defaultVitMods() {
+  return { dmg: 0, shield: 0, heal: 0, burn: 0, poison: 0, confusion: 0, aoeConfusion: 0, crit: 0 };
+}
+
+function recalcUnitFromBase(u, base, tier) {
+  const stg = resolveStage(base, tier);
+  const scale = tierMultiplierFor(base, tier);
+  const dotScale = Math.pow(scale, 0.85);
+  const vm = u.vitMods || defaultVitMods();
+
+  u.tier = tier;
+  u.name = stg.name;
+  u.dmg = Math.max(0, Math.round((base.dmg || 0) * scale) + (vm.dmg || 0));
+  u.shield = Math.max(0, Math.round((base.shield || 0) * scale) + (vm.shield || 0));
+  u.heal = Math.max(0, Math.round((base.heal || 0) * scale) + (vm.heal || 0));
+  u.burn = Math.max(0, Math.round((base.burn || 0) * dotScale) + (vm.burn || 0));
+  u.poison = Math.max(0, Math.round((base.poison || 0) * dotScale) + (vm.poison || 0));
+  u.confusion = Math.max(0, Math.round((base.confusion || 0) * dotScale) + (vm.confusion || 0));
+  u.aoeConfusion = Math.max(0, Math.round((base.aoeConfusion || 0) * dotScale) + (vm.aoeConfusion || 0));
+  u.explodeDmg = Math.round((base.explodeDmg || 0) * scale);
+  u.explodeBurn = Math.round((base.explodeBurn || 0) * dotScale);
+  u.selfBurn = base.selfBurn ? Math.max(1, Math.round(base.selfBurn * dotScale)) : 0;
+  u.rankDmg = base.rankDmg ? Math.max(1, Math.round(base.rankDmg * scale)) : 0;
+  u.rankShield = base.rankShield ? Math.max(1, Math.round(base.rankShield * scale)) : 0;
+  u.rankHeal = base.rankHeal ? Math.max(1, Math.round(base.rankHeal * scale)) : 0;
+
+  const cdPenaltyOrBonus = u.cdMod || 0;
+  u.cd = Math.max(COOL_FLOOR, Number((computeCdForCardTier(base, tier) + cdPenaltyOrBonus).toFixed(2)));
+  u.multicast = base.multicast || 0;
+
+  let baseCrit = base.crit || 0;
+  if (base.crit && (tier === "gold" || tier === "diamond")) {
+    baseCrit = Math.min(0.65, Number((base.crit + (tier === "diamond" ? 0.12 : 0.06)).toFixed(2)));
+  }
+  u.crit = Math.min(1.0, Number((baseCrit + (vm.crit || 0)).toFixed(2)));
+
+  u.cond = base.cond || "";
+  applyTierCondUpgrade(u, tier);
+  if (battle.stats[u.uid]) battle.stats[u.uid].name = u.name;
+}
+
 function setUnitTier(u, newTier) {
   const base = CARDS.find(c => c.id === u.cardId) || CARDS[0];
   const validTiers = getValidTiersForCard(base);
   if (!validTiers.includes(newTier)) return false;
-  const stg = resolveStage(base, newTier);
-  const oldMult = tierMultiplierFor(base, u.tier);
-  const newMult = tierMultiplierFor(base, newTier);
-  const ratio = newMult / Math.max(0.01, oldMult);
-  const dotRatio = Math.pow(ratio, 0.85);
-  u.tier = newTier;
-  u.name = stg.name;
-  u.dmg = Math.max(0, Math.round(u.dmg * ratio));
-  u.shield = Math.max(0, Math.round(u.shield * ratio));
-  u.heal = Math.max(0, Math.round(u.heal * ratio));
-  u.burn = Math.max(0, Math.round(u.burn * dotRatio));
-  u.poison = Math.max(0, Math.round(u.poison * dotRatio));
-  if (u.confusion) u.confusion = Math.max(0, Math.round(u.confusion * dotRatio));
-  if (u.aoeConfusion) u.aoeConfusion = Math.max(0, Math.round(u.aoeConfusion * dotRatio));
-  if (u.explodeDmg) u.explodeDmg = Math.round(u.explodeDmg * ratio);
-  if (u.explodeBurn) u.explodeBurn = Math.round(u.explodeBurn * dotRatio);
-  const cdPenaltyOrBonus = u.cdMod || 0;
-  u.cd = Math.max(COOL_FLOOR, Number((computeCdForCardTier(base, newTier) + cdPenaltyOrBonus).toFixed(2)));
-  u.multicast = base.multicast || 0;
-  if (base.crit && (newTier === "gold" || newTier === "diamond")) {
-    u.crit = Math.min(0.65, Number((base.crit + (newTier === "diamond" ? 0.12 : 0.06)).toFixed(2)));
-  }
-  applyTierCondUpgrade(u, newTier);
-  if (battle.stats[u.uid]) battle.stats[u.uid].name = u.name;
+  if (!u.vitMods) u.vitMods = defaultVitMods();
+  recalcUnitFromBase(u, base, newTier);
   return true;
 }
 
@@ -134,8 +185,6 @@ function makeUnit(cardId, side, tierOverride, tera = "none", origin = "shop") {
   const requested = tierOverride || base.startTier || "bronze";
   const tier = validTiers.includes(requested) ? requested : validTiers[0];
   const stg = resolveStage(base, tier);
-  const scale = tierMultiplierFor(base, tier);
-  const dotScale = Math.pow(scale, 0.85);
   const uid = `${side}_${base.id}_${battleRng().toString(36).slice(2, 7)}`;
   battle.stats[uid] = { name: stg.name, side, dmg: 0, heal: 0, shield: 0, casts: 0, crits: 0 };
   const unitObj = {
@@ -143,40 +192,37 @@ function makeUnit(cardId, side, tierOverride, tera = "none", origin = "shop") {
     name: stg.name, type: base.type, size: base.size, scaleMode: base.scaleMode || "output",
     gimmickTag: base.gimmickTag || "", adjMode: base.adjMode || "",
     cd: computeCdForCardTier(base, tier), cdMod: 0,
-    dmg: Math.round((base.dmg || 0) * scale),
-    shield: Math.round((base.shield || 0) * scale),
-    heal: Math.round((base.heal || 0) * scale),
-    burn: Math.round((base.burn || 0) * dotScale),
-    poison: Math.round((base.poison || 0) * dotScale),
-    confusion: Math.round((base.confusion || 0) * dotScale),
-    aoeConfusion: Math.round((base.aoeConfusion || 0) * dotScale),
+    vitMods: defaultVitMods(),
+    dmg: 0, shield: 0, heal: 0, burn: 0, poison: 0, confusion: 0, aoeConfusion: 0,
     freeze: base.freeze || 0, freezeTargets: base.freezeTargets || 1,
     slow: base.slow || 0, slowTargets: base.slowTargets || 1,
+    snowBonusDmg: base.snowBonusDmg || 0, snowBonusFreeze: base.snowBonusFreeze || 0,
     crit: base.crit || 0,
     adjHaste: base.adjHaste || 0, adjCharge: base.adjCharge || 0,
     teamHaste: base.teamHaste || 0, teamCharge: base.teamCharge || 0,
     multicast: base.multicast || 0,
-    immuneCC: !!base.immuneCC, cleanse: !!base.cleanse,
+    immuneCC: !!base.immuneCC, immuneDestroy: !!base.immuneDestroy, cleanse: !!base.cleanse,
     distortionWorld: !!base.distortionWorld,
-    selfDmg: base.selfDmg || 0, selfBurn: base.selfBurn || 0,
+    selfDmg: base.selfDmg || 0, selfDmgPct: base.selfDmgPct || 0, selfBurn: base.selfBurn || 0,
     selfDestructAfter: base.selfDestructAfter || 0,
-    explodeDmg: Math.round((base.explodeDmg || 0) * scale),
-    explodeBurn: Math.round((base.explodeBurn || 0) * dotScale),
+    explodeDmg: 0, explodeBurn: 0,
     startWeather: base.startWeather || "",
     setWeather: base.setWeather || "",
     clearWeather: !!base.clearWeather,
     reloadAmmo: base.reloadAmmo || 0,
     reviveAlly: base.reviveAlly || 0,
     reviveChargeRatio: base.reviveChargeRatio || 0,
-    rankType: base.rankType || "none", rankDmg: base.rankDmg || 0, rankShield: base.rankShield || 0, rankHeal: base.rankHeal || 0,
+    revivePassiveChargeRatio: base.revivePassiveChargeRatio || 0,
+    destroyCharge: base.destroyCharge || 0,
+    rankType: base.rankType || "none", rankDmg: 0, rankShield: 0, rankHeal: 0,
     cond: base.cond || "", tier, tera, origin, progress: 0,
     maxAmmo: base.ammo ?? null, ammo: base.ammo ?? null,
     castsThisBattle: 0, destroyed: false,
     rankBonusDmg: 0, rankBonusShield: 0, rankBonusHeal: 0, chargeBonus: 0, condShieldBonus: 35,
     hasteTimer: 0, freezeTimer: 0, paralyzeTimer: 0, confusionStacks: 0,
-    lunge: false, critFlash: false
+    lungeUntil: 0, critFlashUntil: 0, lastDelta: null
   };
-  applyTierCondUpgrade(unitObj, tier);
+  recalcUnitFromBase(unitObj, base, tier);
   return unitObj;
 }
 
@@ -212,37 +258,42 @@ function hasPassive(side, id) {
   return (side === "player" ? battle.playerPassives : battle.enemyPassives).includes(id);
 }
 
+function scheduleBattleAction(delaySec, fn) {
+  battle.pendingActions.push({ at: battle.time + Math.max(0, delaySec), fn });
+}
+
+function setFieldWeather(w, dur, sourceLabel) {
+  if (!w || w === "none") return;
+  battle.weather = w;
+  battle.weatherLeft = Math.max(0, dur);
+  const wKo = { sun: "쾌청", rain: "비", sand: "모래바람", snow: "눈" }[w] || w;
+  if (sourceLabel) pushLog(`[날씨] ${sourceLabel} → 전장 ${wKo} ${dur.toFixed(1)}s 전개!`, "status", "log-sys");
+}
+
 function applyStartOfBattlePassives() {
+  // 상대 → 아군 순서로 적용해 동일 시작 날씨 충돌 시 플레이어 측이 우선 적용
   const activateSide = (side) => {
     const isP = side === "player";
     const board = isP ? battle.playerBoard : battle.enemyBoard;
-    const setW = (w, dur = 8.0) => {
-      if (isP) { battle.playerWeather = w; battle.playerWeatherLeft = dur; }
-      else { battle.enemyWeather = w; battle.enemyWeatherLeft = dur; }
-    };
     const sideLabel = isP ? "아군" : "상대";
-    if (hasPassive(side, "heat_rock")) { setW("sun"); pushLog(`[기술] ${sideLabel} 뜨거운바위 → 쾌청 8.0s 전개!`, "status", "log-sys"); }
-    if (hasPassive(side, "damp_rock")) { setW("rain"); pushLog(`[기술] ${sideLabel} 축축한바위 → 비 8.0s 전개!`, "status", "log-sys"); }
+    if (hasPassive(side, "heat_rock")) setFieldWeather("sun", 8.0, `${sideLabel} 뜨거운바위`);
+    if (hasPassive(side, "damp_rock")) setFieldWeather("rain", 8.0, `${sideLabel} 축축한바위`);
     if (hasPassive(side, "smooth_rock")) {
-      setW("sand");
+      setFieldWeather("sand", 8.0, `${sideLabel} 보송보송바위`);
       addShield(side, 120, null);
-      pushLog(`[기술] ${sideLabel} 보송보송바위 → 모래바람 8.0s & 방어막 +120!`, "defense", "log-def");
+      pushLog(`[기술] ${sideLabel} 보송보송바위 → 시작 방어막 +120!`, "defense", "log-def");
     }
-    if (hasPassive(side, "icy_rock")) { setW("snow"); pushLog(`[기술] ${sideLabel} 차가운바위 → 눈 8.0s 전개!`, "status", "log-sys"); }
+    if (hasPassive(side, "icy_rock")) setFieldWeather("snow", 8.0, `${sideLabel} 차가운바위`);
     if (hasPassive(side, "quick_claw") && board.length > 0) {
       chargeUnit(board[0], 1.5, `${sideLabel} 선제공격손톱`);
     }
     // 전설 시작 날씨 (그란돈/가이오가)
     board.forEach(u => {
-      if (u.startWeather) {
-        setW(u.startWeather, 8.0);
-        const wKo = { sun: "쾌청", rain: "비", sand: "모래바람", snow: "눈" }[u.startWeather] || u.startWeather;
-        pushLog(`[고유] ${u.name} → 전투 시작 ${wKo} 8.0s 전개!`, "status", "log-sys");
-      }
+      if (u.startWeather) setFieldWeather(u.startWeather, 8.0, `${u.name}(전투 시작)`);
     });
   };
-  activateSide("player");
   activateSide("enemy");
+  activateSide("player");
 }
 
 function addShield(side, amount, sourceUid) {
@@ -288,8 +339,10 @@ function addTrainerPoison(targetSide, amount) {
   else battle.enemyPoison += v;
 }
 
-function applyHpDamage(targetSide, amount, sourceUid, label, bypassShield = false, shieldHalfEff = false) {
-  if (amount <= 0 || battle.playerHp <= 0 || battle.enemyHp <= 0) return 0;
+function applyHpDamage(targetSide, amount, sourceUid, label, bypassShield = false, shieldHalfEff = false, quiet = false, allowSimultaneous = false) {
+  if (amount <= 0) return 0;
+  if (!allowSimultaneous && (battle.playerHp <= 0 || battle.enemyHp <= 0)) return 0;
+  if (allowSimultaneous && (targetSide === "player" ? battle.playerHp : battle.enemyHp) <= 0) return 0;
   let dmg = Math.round(amount);
   let absorbed = 0;
   if (!bypassShield) {
@@ -313,11 +366,13 @@ function applyHpDamage(targetSide, amount, sourceUid, label, bypassShield = fals
   }
   const totalDealt = absorbed + dmg;
   if (sourceUid && battle.stats[sourceUid]) battle.stats[sourceUid].dmg += totalDealt;
-  if (absorbed > 0 && dmg > 0) pushLog(`${label} → 방어막 ${absorbed} 흡수 + ${dmg} HP 피해`, "damage", "log-crit");
-  else if (absorbed > 0) pushLog(`${label} → 방어막 ${absorbed} 완전 방어!`, "defense", "log-def");
-  else pushLog(`${label} → ${dmg} 실제 피해`, "damage", "log-crit");
+  if (!quiet) {
+    if (absorbed > 0 && dmg > 0) pushLog(`${label} → 방어막 ${absorbed} 흡수 + ${dmg} HP 피해`, "damage", "log-crit");
+    else if (absorbed > 0) pushLog(`${label} → 방어막 ${absorbed} 완전 방어!`, "defense", "log-def");
+    else pushLog(`${label} → ${dmg} 실제 피해`, "damage", "log-crit");
+  }
 
-  if (typeof spawnFloatingText === "function" && totalDealt >= 8) {
+  if (!quiet && typeof spawnFloatingText === "function" && totalDealt >= 8) {
     spawnFloatingText(absorbed > 0 && dmg === 0 ? `🛡️-${absorbed}` : `-${totalDealt}`, targetSide === "player", totalDealt >= 140 ? "#ff5c77" : "#fbbf24");
   }
   if (totalDealt >= 150 && typeof triggerScreenShake === "function") triggerScreenShake(180);
@@ -346,7 +401,6 @@ function applyHpDamage(targetSide, amount, sourceUid, label, bypassShield = fals
 function chargeUnit(u, sec, sourceLabel) {
   if (!u || u.destroyed || sec <= 0) return;
   if (u.distortionWorld) {
-    // [반전세계] 충전 → 역충전 (진행도 차감)
     u.progress = Math.max(0, u.progress - sec);
     notifyUnitDelta(u, `🌀역충전-${sec.toFixed(1)}s`, "#c084fc");
     if (sourceLabel) pushLog(`[반전세계] ${sourceLabel} → ${u.name} 역충전 -${sec.toFixed(1)}s`, "cond", "log-cond");
@@ -361,7 +415,6 @@ function chargeUnit(u, sec, sourceLabel) {
 function applyHasteToUnit(u, dur, sourceLabel) {
   if (!u || u.destroyed || dur <= 0) return;
   if (u.distortionWorld) {
-    // [반전세계] 가속 → 감속
     u.paralyzeTimer = Math.max(u.paralyzeTimer, dur);
     notifyUnitDelta(u, `🌀반전:감속`, "#c084fc");
     if (sourceLabel) pushLog(`[반전세계] ${sourceLabel} 가속 → ${u.name} 감속 ${dur.toFixed(1)}s로 반전!`, "status");
@@ -373,7 +426,6 @@ function applyHasteToUnit(u, dur, sourceLabel) {
 function applySlowToUnit(u, dur, sourceLabel) {
   if (!u || u.destroyed || dur <= 0) return false;
   if (u.distortionWorld) {
-    // [반전세계] 감속 → 가속
     u.hasteTimer = Math.max(u.hasteTimer, dur);
     notifyUnitDelta(u, `🌀반전:가속!`, "#34d399");
     pushLog(`[반전세계] ${sourceLabel} 감속 → ${u.name} 가속 ${dur.toFixed(1)}s로 반전!`, "cond", "log-cond");
@@ -389,7 +441,6 @@ function applySlowToUnit(u, dur, sourceLabel) {
 function applyFreezeToUnit(u, dur, sourceLabel) {
   if (!u || u.destroyed || dur <= 0) return false;
   if (u.distortionWorld) {
-    // [반전세계] 빙결 → 즉시 충전
     u.progress = Math.min(u.cd, u.progress + dur);
     notifyUnitDelta(u, `🌀반전:+${dur.toFixed(1)}s`, "#34d399");
     pushLog(`[반전세계] ${sourceLabel} 빙결 → ${u.name} 충전 +${dur.toFixed(1)}s로 반전!`, "cond", "log-cond");
@@ -422,6 +473,18 @@ function pickBestConfusionTarget(liveEnemies) {
   return pool[Math.floor(battleRng() * pool.length)];
 }
 
+function destroyUnit(u, side, reasonLabel = "파괴") {
+  if (!u || u.destroyed) return false;
+  if (u.immuneDestroy) {
+    notifyUnitDelta(u, "🛡파괴면역", "#fde047");
+    pushLog(`[파괴 면역] ${u.name}은(는) ${reasonLabel} 효과에 파괴되지 않았습니다!`, "cond", "log-cond");
+    return false;
+  }
+  u.destroyed = true;
+  emitEvent("ally_destroyed", side, u.uid);
+  return true;
+}
+
 function reviveDestroyedAlly(side, sourceLabel, chargeRatio = 0) {
   const allies = side === "player" ? battle.playerBoard : battle.enemyBoard;
   const dead = allies.find(u => u.destroyed);
@@ -431,14 +494,18 @@ function reviveDestroyedAlly(side, sourceLabel, chargeRatio = 0) {
   dead.confusionStacks = 0;
   dead.freezeTimer = 0;
   dead.paralyzeTimer = 0;
-  dead.progress = chargeRatio > 0 ? Number((dead.cd * chargeRatio).toFixed(2)) : 0;
-  notifyUnitDelta(dead, chargeRatio > 0 ? `✨부활(${Math.round(chargeRatio * 100)}%)` : "✨재생!", "#34d399");
-  pushLog(`[재생] ${sourceLabel} → ${dead.name} 복귀${chargeRatio > 0 ? ` (쿨 ${Math.round(chargeRatio * 100)}% 충전)` : " (쿨 0%)"}!`, "cond", "log-cond");
+  const passiveBooster = allies.find(a => !a.destroyed && a.revivePassiveChargeRatio > 0);
+  const effectiveRatio = Math.max(chargeRatio, passiveBooster ? passiveBooster.revivePassiveChargeRatio : 0);
+  dead.progress = effectiveRatio > 0 ? Number((dead.cd * effectiveRatio).toFixed(2)) : 0;
+  const pct = Math.round(effectiveRatio * 100);
+  const boostNote = effectiveRatio > 0
+    ? (passiveBooster && passiveBooster.name !== sourceLabel
+        ? ` (${passiveBooster.name} 패시브: 쿨 ${pct}% 충전)`
+        : ` (쿨 ${pct}% 충전)`)
+    : " (쿨 0%)";
+  notifyUnitDelta(dead, effectiveRatio > 0 ? `✨재생(${pct}%)` : "✨재생!", "#34d399");
+  pushLog(`[재생] ${sourceLabel} → ${dead.name} 복귀${boostNote}!`, "cond", "log-cond");
   return true;
-}
-
-function registerChaosEvent(side) {
-  battle.chaosCount[side] = (battle.chaosCount[side] || 0) + 1;
 }
 
 function emitEvent(ev, side, actorUid) {
@@ -474,10 +541,6 @@ function emitEvent(ev, side, actorUid) {
         const ch = u.cardId === "zapdos" ? 0.5 : (u.chargeBonus || 0.45);
         chargeUnit(u, ch, `${u.name} 인접 반응`);
       }
-      if (u.rankType === "react_haste" && u.hasteTimer > 0) {
-        u.rankBonusDmg += u.rankDmg;
-        notifyUnitDelta(u, `+${u.rankDmg}⚔`, "#fb7185");
-      }
     }
     if (ev === "burn_applied" && u.cardId === "charmander") chargeUnit(u, u.chargeBonus || 0.3, `${u.name} 화상 반응`);
     if (ev === "shield_gained" && u.cardId === "onix") chargeUnit(u, u.chargeBonus || 0.55, `${u.name} 방어막 반응`);
@@ -494,9 +557,12 @@ function emitEvent(ev, side, actorUid) {
     if (ev === "freeze_applied" && u.cardId === "lapras") {
       chargeUnit(u, u.chargeBonus || 0.75, `${u.name} 빙결 반응`);
     }
+    if (ev === "ally_destroyed" && u.destroyCharge > 0 && u.uid !== actorUid) {
+      chargeUnit(u, u.destroyCharge, `${u.name} 파괴 반응`);
+    }
   });
 
-  // 상대가 혼란 자해를 겪었을 때 → 반대편 다크라이 충전!
+  // 상대가 혼란 자해를 겪었을 때 → 반대편 다크라이 충전
   if (ev === "confusion_triggered") {
     enemies.forEach(u => {
       if (!u.destroyed && u.cardId === "darkrai") {
@@ -507,29 +573,24 @@ function emitEvent(ev, side, actorUid) {
 }
 
 function castOnce(u, allies, enemies, isPlayer, hitIdx) {
-  if (u.destroyed) return;
+  if (u.destroyed || !battle.running || battle.playerHp <= 0 || battle.enemyHp <= 0) return;
   const side = isPlayer ? "player" : "enemy";
   const enemySide = isPlayer ? "enemy" : "player";
   const st = battle.stats[u.uid];
 
-  // 레쿠쟈 에어록: 발동 즉시 양측 날씨 소멸
-  if (u.clearWeather) {
-    if (battle.playerWeather !== "none" || battle.enemyWeather !== "none") {
-      battle.playerWeather = "none"; battle.playerWeatherLeft = 0;
-      battle.enemyWeather = "none"; battle.enemyWeatherLeft = 0;
-      pushLog(`[에어록] ${u.name} → 전장의 모든 날씨를 소멸시켰습니다!`, "status", "log-sys");
-    }
-  }
+  const activeWeather = battle.weather;
+  const myMaxHp = isPlayer ? battle.playerMaxHp : battle.enemyMaxHp;
 
-  const activeWeather = isPlayer ? battle.playerWeather : battle.enemyWeather;
   const bandMult = hasPassive(side, "choice_band") ? 1.25 : 1;
   const evioMult = hasPassive(side, "eviolite") ? 1.35 : 1;
   const sunBoost = activeWeather === "sun" ? 1.25 : 1;
   const sandShieldBoost = activeWeather === "sand" ? 1.25 : 1;
-  const snowIceBoost = (activeWeather === "snow" && u.type === "얼음") ? 1.20 : 1;
-  const snowFreezeBonus = (activeWeather === "snow" && u.type === "얼음") ? 0.4 : 0;
-  const isSelfHarmUnit = u.selfDmg > 0 || u.selfBurn > 0;
-  const flameOrbMult = (isSelfHarmUnit && hasPassive(side, "flame_orb")) ? 1.30 : 1;
+  const snowIceBoost = (activeWeather === "snow" && u.type === "얼음") ? (1.20 + (u.snowBonusDmg || 0)) : 1;
+  const snowFreezeBonus = (activeWeather === "snow" && u.type === "얼음") ? (0.4 + (u.snowBonusFreeze || 0)) : 0;
+
+  // 화염구슬: 자해 기물 + 화상 기물(불꽃 테라 포함) 모두 피해 +30%
+  const isFlameOrbUnit = u.selfDmg > 0 || u.selfDmgPct > 0 || u.selfBurn > 0 || u.burn > 0 || u.explodeBurn > 0 || u.tera === "fire";
+  const flameOrbMult = (isFlameOrbUnit && hasPassive(side, "flame_orb")) ? 1.30 : 1;
   const lifeOrbMult = hasPassive(side, "life_orb") ? 1.35 : 1;
 
   const wideLensCrit = hasPassive(side, "wide_lens") ? 0.15 : 0;
@@ -538,38 +599,33 @@ function castOnce(u, allies, enemies, isPlayer, hitIdx) {
   const critMult = isCrit ? 2 : 1;
 
   if (st) { st.casts += 1; if (isCrit) st.crits += 1; }
-  u.lunge = true; u.critFlash = isCrit;
-  setTimeout(() => { u.lunge = false; u.critFlash = false; }, 220);
+  u.lungeUntil = battle.time + 0.22;
+  u.critFlashUntil = isCrit ? battle.time + 0.25 : 0;
 
-  // 자해 기믹 처리
-  if (u.selfDmg > 0) {
+  // 자해 기믹 처리 (비율 자해 / 고정 자해 / 자가 화상 / 생명의구슬 2%)
+  if (u.selfDmgPct > 0) {
+    const selfAmt = Math.max(15, Math.round(myMaxHp * u.selfDmgPct));
+    applyHpDamage(side, selfAmt, null, `[자해] ${u.name} 반동`, true);
+  } else if (u.selfDmg > 0) {
     applyHpDamage(side, u.selfDmg, null, `[자해] ${u.name} 반동`, true);
-    registerChaosEvent(side);
   }
   if (u.selfBurn > 0) {
     addTrainerBurn(side, u.selfBurn);
     pushLog(`[자해] ${u.name} → ${isPlayer ? "아군" : "상대"} 트레이너 화상 +${u.selfBurn}`, "status");
-    registerChaosEvent(side);
   }
   if (hasPassive(side, "life_orb")) {
-    applyHpDamage(side, 15, null, `[생명의구슬] ${u.name} 생명력 소모`, true);
-    registerChaosEvent(side);
+    const loDmg = Math.max(8, Math.round(myMaxHp * 0.02));
+    applyHpDamage(side, loDmg, null, `[생명의구슬] ${u.name} 생명력 소모`, true);
   }
+  if (battle.playerHp <= 0 || battle.enemyHp <= 0) return;
 
-  // 날씨 전개
-  if (u.setWeather) {
-    if (isPlayer) { battle.playerWeather = u.setWeather; battle.playerWeatherLeft = 6.0; }
-    else { battle.enemyWeather = u.setWeather; battle.enemyWeatherLeft = 6.0; }
-    const wKo = { sun: "쾌청", rain: "비", sand: "모래바람", snow: "눈" }[u.setWeather] || u.setWeather;
-    pushLog(`[날씨] ${u.name} → ${wKo} 6.0s 전개!`, "status", "log-sys");
-  }
+  // 공유 전장 날씨 전개
+  if (u.setWeather) setFieldWeather(u.setWeather, 6.0, u.name);
 
   // 방어막 생성 (강철 테라는 방어막 미보유 시에도 +35 생성)
-  const baseShield = u.shield + u.rankBonusShield;
-  if (baseShield > 0 || u.tera === "steel") {
-    const sh = baseShield > 0
-      ? Math.round(baseShield * evioMult * sandShieldBoost * (u.tera === "steel" ? 1.4 : 1) * critMult)
-      : Math.round(35 * evioMult * sandShieldBoost * critMult);
+  const effShieldBase = getUnitEffectiveShield(u);
+  if (effShieldBase > 0) {
+    const sh = Math.round(effShieldBase * evioMult * sandShieldBoost * critMult);
     addShield(side, sh, u.uid);
     pushLog(`${u.name} 방어막 +${sh}`, "defense", "log-def");
     emitEvent("shield_gained", side, u.uid);
@@ -580,6 +636,7 @@ function castOnce(u, allies, enemies, isPlayer, hitIdx) {
     const rawDmg = (u.dmg + u.rankBonusDmg) * bandMult * sunBoost * snowIceBoost * flameOrbMult * lifeOrbMult * critMult;
     applyHpDamage(enemySide, rawDmg, u.uid, `${u.name}${isCrit ? " 급소2x" : ""}(${hitIdx + 1}타)`);
   }
+  if (battle.playerHp <= 0 || battle.enemyHp <= 0) return;
 
   // 회복 & 정화
   if (u.heal > 0 || u.rankBonusHeal > 0) {
@@ -594,15 +651,15 @@ function castOnce(u, allies, enemies, isPlayer, hitIdx) {
     pushLog(`${u.name} → ${isPlayer ? "아군" : "상대"} 본체 화상/맹독 & 아군 기물 빙결/감속/혼란 정화!`, "defense", "log-def");
   }
 
-  // 상태이상 부여 — 화상·맹독은 상대 트레이너 본체 대상 (테라 인챈트 미보유 보너스 포함)
+  // 상태이상 부여 — 화상·맹독은 상대 트레이너 본체 대상
   const enemyLabel = isPlayer ? "상대 트레이너" : "아군 트레이너";
-  const effBurn = u.burn > 0 ? Math.round(u.burn * sunBoost * (u.tera === "fire" ? 1.2 : 1) * critMult) : (u.tera === "fire" ? Math.round(6 * sunBoost * critMult) : 0);
+  const effBurn = Math.round(getUnitEffectiveBurn(u) * sunBoost * critMult);
   if (effBurn > 0) {
     addTrainerBurn(enemySide, effBurn);
     pushLog(`${u.name} → ${enemyLabel} 화상 +${effBurn}`, "status");
     emitEvent("burn_applied", side, u.uid);
   }
-  const effPoison = u.poison > 0 ? Math.round(u.poison * (u.tera === "poison" ? 1.15 : 1) * critMult) : (u.tera === "poison" ? Math.round(5 * critMult) : 0);
+  const effPoison = Math.round(getUnitEffectivePoison(u) * critMult);
   if (effPoison > 0) {
     addTrainerPoison(enemySide, effPoison);
     pushLog(`${u.name} → ${enemyLabel} 맹독 +${effPoison}`, "status");
@@ -638,7 +695,7 @@ function castOnce(u, allies, enemies, isPlayer, hitIdx) {
       emitEvent("confusion_applied", side, u.uid);
     }
   }
-  const singleConfVal = u.confusion > 0 ? Math.round(u.confusion * critMult) : (u.tera === "ghost" ? 14 : 0);
+  const singleConfVal = Math.round(getUnitEffectiveConfusion(u) * critMult);
   if (singleConfVal > 0 && liveEnemies.length) {
     const t = pickBestConfusionTarget(liveEnemies);
     if (t && applyUnitConfusion(t, singleConfVal, u.name) > 0) {
@@ -676,7 +733,7 @@ function castOnce(u, allies, enemies, isPlayer, hitIdx) {
     reviveDestroyedAlly(side, u.name, u.reviveChargeRatio || 0);
   }
 
-  // 랭크업 성장
+  // 랭크업 성장 (티어 스케일링 반영)
   if (u.rankType === "self") {
     u.rankBonusDmg += u.rankDmg;
     u.rankBonusShield += u.rankShield;
@@ -709,7 +766,6 @@ function triggerUnit(u, allies, enemies, isPlayer) {
   if (u.ammo !== null) { if (u.ammo <= 0) return; u.ammo -= 1; }
   const side = isPlayer ? "player" : "enemy";
   const enemySide = isPlayer ? "enemy" : "player";
-  const activeWeather = isPlayer ? battle.playerWeather : battle.enemyWeather;
 
   // 혼란 발동 판정 (쿨타임 완료 1사이클당 1회 · 방어막 100% 흡수 · 발동 후 반감)
   if (u.confusionStacks > 0) {
@@ -727,38 +783,61 @@ function triggerUnit(u, allies, enemies, isPlayer) {
     if (battle.playerHp <= 0 || battle.enemyHp <= 0) return;
   }
 
+  // 레쿠쟈 에어록: 발동 즉시 전장 날씨 소멸 (날씨 제거 시 +1.0s 충전 / 원래 무날씨였으면 +1연타)
+  let airLockCleared = false;
+  if (u.clearWeather && battle.weather !== "none") {
+    const wKo = { sun: "쾌청", rain: "비", sand: "모래바람", snow: "눈" }[battle.weather] || battle.weather;
+    battle.weather = "none";
+    battle.weatherLeft = 0;
+    airLockCleared = true;
+    pushLog(`[에어록] ${u.name} → 전장의 ${wKo} 날씨를 즉시 소멸시켰습니다!`, "status", "log-sys");
+    chargeUnit(u, 1.0, `${u.name} 에어록`);
+  }
+
+  const activeWeather = battle.weather;
   u.castsThisBattle += 1;
-  const noWeatherActive = battle.playerWeather === "none" && battle.enemyWeather === "none";
   const weatherExtra =
     (u.cardId === "totodile" && activeWeather === "rain") ? 1 :
     (u.cardId === "gible" && activeWeather === "sand") ? 1 :
-    (u.cardId === "rayquaza" && noWeatherActive) ? 1 : 0;
+    (u.cardId === "rayquaza" && !airLockCleared && activeWeather === "none") ? 1 : 0;
   const totalHits = 1 + (u.multicast || 0) + weatherExtra;
 
-  for (let h = 0; h < totalHits; h++) {
-    setTimeout(() => {
+  // 1타는 즉시 실행, 추가 연타는 델타 타임 큐(battle.pendingActions)로 스케줄 (일시정지·배속 100% 동기화)
+  castOnce(u, allies, enemies, isPlayer, 0);
+  for (let h = 1; h < totalHits; h++) {
+    scheduleBattleAction(h * ICD_SEC, () => {
       if (!battle.running || battle.playerHp <= 0 || battle.enemyHp <= 0 || u.destroyed) return;
       castOnce(u, allies, enemies, isPlayer, h);
-    }, h * ICD_SEC * 1000);
+    });
   }
 
-  // 자폭/파괴 기믹
+  // 자폭/파괴 기믹도 델타 타임 큐로 처리
   if (u.selfDestructAfter > 0 && u.castsThisBattle >= u.selfDestructAfter) {
-    setTimeout(() => {
-      if (!battle.running || u.destroyed) return;
-      u.destroyed = true;
+    const destructDelay = totalHits > 1 ? (totalHits * ICD_SEC) : 0.12;
+    scheduleBattleAction(destructDelay, () => {
+      if (!battle.running || battle.playerHp <= 0 || battle.enemyHp <= 0 || u.destroyed) return;
+      if (!destroyUnit(u, side, "자폭")) return;
       applyHpDamage(enemySide, u.explodeDmg || 120, u.uid, `[파괴 시 효과] ${u.name} 대폭발`);
       if (u.explodeBurn > 0) {
         addTrainerBurn(enemySide, u.explodeBurn);
         pushLog(`[파괴 시 효과] ${u.name} → ${isPlayer ? "상대" : "아군"} 트레이너 화상 +${u.explodeBurn}`, "status");
         emitEvent("burn_applied", side, u.uid);
       }
-      registerChaosEvent(side);
       if (hasPassive(side, "revive_herb") && !battle.reviveOrbUsed[side]) {
         battle.reviveOrbUsed[side] = true;
         reviveDestroyedAlly(side, "기력의조각", 0);
       }
-    }, Math.max(120, totalHits * ICD_SEC * 1000));
+    });
+  }
+}
+
+function flushPendingActions() {
+  if (!battle.pendingActions.length) return;
+  battle.pendingActions.sort((a, b) => a.at - b.at);
+  while (battle.pendingActions.length && battle.pendingActions[0].at <= battle.time) {
+    const act = battle.pendingActions.shift();
+    if (!battle.running || battle.playerHp <= 0 || battle.enemyHp <= 0) break;
+    act.fn();
   }
 }
 
@@ -768,29 +847,62 @@ function stepBattle(dt) {
   const delta = dt * speed;
   battle.time += delta;
 
-  if (battle.playerWeatherLeft > 0) {
-    battle.playerWeatherLeft = Math.max(0, battle.playerWeatherLeft - delta);
-    if (battle.playerWeatherLeft === 0) battle.playerWeather = "none";
+  // 지연된 연타/자폭 이벤트 처리
+  flushPendingActions();
+  if (battle.playerHp <= 0 || battle.enemyHp <= 0) {
+    battle.running = false;
+    battle.pendingActions = [];
+    const res = battle.enemyHp <= 0 && battle.playerHp <= 0 ? "무승부" : battle.enemyHp <= 0 ? "승리!" : "패배";
+    pushLog(`전투 종료 — ${res}`, "system", "log-sys");
+    return;
   }
-  if (battle.enemyWeatherLeft > 0) {
-    battle.enemyWeatherLeft = Math.max(0, battle.enemyWeatherLeft - delta);
-    if (battle.enemyWeatherLeft === 0) battle.enemyWeather = "none";
+
+  // 공유 전장 날씨 타이머
+  if (battle.weatherLeft > 0) {
+    battle.weatherLeft = Math.max(0, battle.weatherLeft - delta);
+    if (battle.weatherLeft === 0) battle.weather = "none";
   }
-  if (hasPassive("player", "leftovers")) {
-    battle.leftoversTimer += delta;
-    if (battle.leftoversTimer >= 4.0) {
-      battle.leftoversTimer -= 4.0;
-      applyHeal("player", 65, null, false);
-      pushLog("먹다남은음식 → 아군 HP +65 회복", "defense", "log-def");
+
+  // 먹다남은음식 (아군·상대 양측 대칭 작동)
+  ["player", "enemy"].forEach(side => {
+    const hp = side === "player" ? battle.playerHp : battle.enemyHp;
+    if (hp > 0 && hasPassive(side, "leftovers")) {
+      battle.leftoversTimer[side] = (battle.leftoversTimer[side] || 0) + delta;
+      while (battle.leftoversTimer[side] >= 4.0) {
+        battle.leftoversTimer[side] -= 4.0;
+        applyHeal(side, 65, null, false);
+        pushLog(`먹다남은음식 → ${side === "player" ? "아군" : "상대"} HP +65 회복`, "defense", "log-def");
+      }
     }
+  });
+
+  // 더 바자르 모래폭풍 방식 시공의 균열: 20초 예고 → 30초 개방 → 0.25초 점증 틱(방어막 우선 흡수) → 60초 생존 승리
+  if (battle.time >= 20 && !battle.riftWarned) {
+    battle.riftWarned = true;
+    pushLog("⚠ [시공의 균열] 10초 뒤(30.0s) 시공의 균열이 개방됩니다!", "status", "log-sys");
   }
-  // 시간 비례 증폭 시공의 균열 (모래폭풍형: 25초 이후 매초 피해량 급증)
-  if (battle.time >= 25) {
-    battle.riftActive = true;
-    const riftPerSec = 40 + (battle.time - 25) * 18;
-    const riftDmg = riftPerSec * delta;
-    battle.playerHp = Math.max(0, battle.playerHp - riftDmg);
-    battle.enemyHp = Math.max(0, battle.enemyHp - riftDmg);
+  if (battle.time >= 30) {
+    if (!battle.riftActive) {
+      battle.riftActive = true;
+      pushLog("🌀 [시공의 균열] 개방! 0.25초마다 양측 트레이너에게 점증 피해(방어막 우선 흡수)!", "status", "log-crit");
+    }
+    battle.riftTickTimer += delta;
+    while (battle.riftTickTimer >= 0.25 && battle.playerHp > 0 && battle.enemyHp > 0) {
+      battle.riftTickTimer -= 0.25;
+      battle.riftTickCount += 1;
+      const tickDmg = 8 + battle.riftTickCount * 3;
+      const showTickLog = (battle.riftTickCount % 4 === 1);
+      applyHpDamage("player", tickDmg, null, `🌀 시공의 균열(${tickDmg}/틱)`, false, false, !showTickLog, true);
+      applyHpDamage("enemy", tickDmg, null, `🌀 시공의 균열(${tickDmg}/틱)`, false, false, !showTickLog, true);
+      if (battle.playerHp <= 0 || battle.enemyHp <= 0) break;
+      if (battle.riftTickCount >= 120) {
+        battle.riftTimeoutWin = true;
+        battle.running = false;
+        battle.pendingActions = [];
+        pushLog("전투 종료 — 60초 시공의 균열 생존 판정 승리!", "system", "log-sys");
+        return;
+      }
+    }
   }
 
   // 트레이너 본체 화상 틱 (0.5초 주기 · 방어막 50% 효율 · 틱당 스택 -1)
@@ -820,9 +932,9 @@ function stepBattle(dt) {
   }
 
   const tickSide = (board, enemies, isPlayer) => {
-    const activeWeather = isPlayer ? battle.playerWeather : battle.enemyWeather;
+    const activeWeather = battle.weather;
     board.forEach(u => {
-      if (u.destroyed) return;
+      if (u.destroyed || battle.playerHp <= 0 || battle.enemyHp <= 0) return;
       if (u.freezeTimer > 0) { u.freezeTimer = Math.max(0, u.freezeTimer - delta); return; }
       let rate = 1;
       if (u.tera === "electric") rate *= 1.15;
@@ -839,6 +951,7 @@ function stepBattle(dt) {
 
   if (battle.playerHp <= 0 || battle.enemyHp <= 0) {
     battle.running = false;
+    battle.pendingActions = [];
     const res = battle.enemyHp <= 0 && battle.playerHp <= 0 ? "무승부" : battle.enemyHp <= 0 ? "승리!" : "패배";
     pushLog(`전투 종료 — ${res}`, "system", "log-sys");
   }

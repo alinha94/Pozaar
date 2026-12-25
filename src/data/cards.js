@@ -1,6 +1,6 @@
 const UPGRADE_TIERS = ["bronze", "silver", "gold", "diamond"];
 const TIERS = ["bronze", "silver", "gold", "diamond", "legendary"];
-const TIER_LABEL = { bronze: "브론즈", silver: "실버", gold: "골드", diamond: "다이아", legendary: "레전더리(고유)" };
+const TIER_LABEL = { bronze: "브론즈", silver: "실버", gold: "골드", diamond: "다이아", legendary: "레전더리" };
 
 function getValidTiersForCard(card) {
   if (!card) return ["bronze"];
@@ -61,7 +61,7 @@ const PASSIVES = [
   { id: "choice_band", name: "구애머리띠", cost: 5, img: "https://img.pokemondb.net/sprites/items/choice-band.png", fallback: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/choice-band.png", desc: "아군 기물 피해 +25%" },
   { id: "eviolite", name: "진화의휘석", cost: 5, img: "https://img.pokemondb.net/sprites/items/eviolite.png", fallback: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/eviolite.png", desc: "아군 기물 방어막 생성 +35%" },
   { id: "flame_orb", name: "화염구슬", cost: 5, img: "https://img.pokemondb.net/sprites/items/flame-orb.png", fallback: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/flame-orb.png", desc: "[자해 시너지] 자해/화상 기물 피해 +30%" },
-  { id: "life_orb", name: "생명의구슬", cost: 5, img: "https://img.pokemondb.net/sprites/items/life-orb.png", fallback: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/life-orb.png", desc: "발동마다 아군 트레이너 HP 15 소모, 피해 +35%" },
+  { id: "life_orb", name: "생명의구슬", cost: 5, img: "https://img.pokemondb.net/sprites/items/life-orb.png", fallback: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/life-orb.png", desc: "발동마다 아군 최대 HP 2%(최소 8) 소모, 피해 +35%" },
   { id: "revive_herb", name: "기력의조각", cost: 6, img: "https://img.pokemondb.net/sprites/items/revive.png", fallback: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/revive.png", desc: "[재생] 전투 중 처음 파괴된 아군 기물 1기 복귀 (쿨 0%)" },
   { id: "quick_claw", name: "선제공격손톱", cost: 5, img: "https://img.pokemondb.net/sprites/items/quick-claw.png", fallback: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/quick-claw.png", desc: "전투 시작 시 가장 왼쪽 아군 기물 쿨 +1.5s 즉시 충전" },
   { id: "focus_sash", name: "기합의띠", cost: 5, img: "https://img.pokemondb.net/sprites/items/focus-sash.png", fallback: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/focus-sash.png", desc: "전투당 1회, 아군 HP가 35% 이하로 떨어지면 방어막 +220 획득" },
@@ -105,7 +105,7 @@ const CARDS = [
     }
   },
   {
-    id: "zubat", gen: 2, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "비행", size: 1, cd: 3.2, dmg: 24, confusion: 22, gimmickTag: "혼란", cond: "초음파 · 미혼란 적 기물 우선 혼란 부여 (조건부 반감)",
+    id: "zubat", gen: 2, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "비행", size: 1, cd: 3.2, dmg: 24, confusion: 22, gimmickTag: "혼란", cond: "초음파 · 미혼란 적 기물 우선 저격",
     stages: {
       bronze: { name: "주뱃", dexId: 41, slug: "zubat" },
       silver: { name: "골뱃", dexId: 42, slug: "golbat" },
@@ -123,7 +123,7 @@ const CARDS = [
     }
   },
   {
-    id: "ralts", gen: 3, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "에스퍼", size: 1, cd: 3.5, heal: 28, adjCharge: 0.55, cleanse: true, adjMode: "buff", cond: "인접 아군 기물 쿨 +0.55s 충전 · 아군 본체 화상/맹독 & 기물 빙결/감속/혼란 정화",
+    id: "ralts", gen: 3, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "에스퍼", size: 1, cd: 3.5, heal: 28, adjCharge: 0.55, cleanse: true, adjMode: "buff", cond: "인접 아군 충전 +0.55s · 아군 [정화]",
     stages: {
       bronze: { name: "랄토스", dexId: 280, slug: "ralts" },
       silver: { name: "킬리아", dexId: 281, slug: "kirlia" },
@@ -140,7 +140,7 @@ const CARDS = [
     }
   },
   {
-    id: "voltorb", gen: 1, evoCount: 2, startTier: "silver", scaleMode: "output", type: "전기", size: 1, cd: 3.1, dmg: 44, selfDestructAfter: 3, explodeDmg: 175, explodeBurn: 18, gimmickTag: "파괴", cond: "3회 발동 후 스스로 [파괴] · [파괴 시] 상대 트레이너에게 폭발 피해 + 화상 부여",
+    id: "voltorb", gen: 1, evoCount: 2, startTier: "silver", scaleMode: "output", type: "전기", size: 1, cd: 3.1, dmg: 44, selfDestructAfter: 3, explodeDmg: 175, explodeBurn: 18, gimmickTag: "파괴", cond: "3회 발동 후 [파괴] · [파괴 시] 폭발 피해 + 화상 부여",
     stages: {
       silver: { name: "찌리리공", dexId: 100, slug: "voltorb" },
       gold: { name: "붐볼", dexId: 101, slug: "electrode" },
@@ -156,25 +156,25 @@ const CARDS = [
     }
   },
   {
-    id: "sableye", gen: 3, evoCount: 1, startTier: "gold", scaleMode: "cooldown", type: "고스트", size: 1, cd: 4.4, cdByTier: { gold: 4.4, diamond: 3.3 }, poison: 16, aoeConfusion: 20, immuneCC: true, gimmickTag: "혼란", cond: "이 기물은 빙결·감속·혼란 면역 · 상대 맹독 + 적 보드 전체 광역 혼란",
+    id: "sableye", gen: 3, evoCount: 1, startTier: "gold", scaleMode: "cooldown", type: "고스트", size: 1, cd: 4.4, cdByTier: { gold: 4.4, diamond: 3.3 }, poison: 16, aoeConfusion: 20, immuneCC: true, gimmickTag: "혼란", cond: "상태이상 [면역] · 적 전체 [혼란]",
     stages: {
       gold: { name: "깜까미", dexId: 302, slug: "sableye" },
       diamond: { name: "깜까미(이로치)", dexId: 302, slug: "sableye", shiny: true }
     }
   },
   {
-    id: "rotom", gen: 4, evoCount: 1, startTier: "gold", scaleMode: "output", type: "전기", size: 1, cd: 2.9, dmg: 52, freeze: 0.9, adjHaste: 1.6, adjMode: "buff", cond: "적 기물 1기 빙결 0.9s + 인접 아군 기물에 가속 1.6s 부여",
+    id: "rotom", gen: 4, evoCount: 1, startTier: "gold", scaleMode: "output", type: "전기", size: 1, cd: 2.9, dmg: 52, freeze: 0.9, adjHaste: 1.6, adjMode: "buff", cond: "인접 아군 가속 1.6s 부여",
     stages: {
       gold: { name: "로토무", dexId: 479, slug: "rotom" },
       diamond: { name: "로토무(이로치)", dexId: 479, slug: "rotom", shiny: true }
     }
   },
   {
-    id: "sitrus_berry", gen: 1, evoCount: 2, startTier: "bronze", scaleMode: "output", type: "열매", size: 1, cd: 5.0, heal: 135, ammo: 2, itemSlug: "sitrus-berry", cond: "탄약 2발 · 즉각 트레이너 HP 회복",
+    id: "sitrus_berry", gen: 1, evoCount: 2, startTier: "bronze", scaleMode: "output", type: "열매", size: 1, cd: 5.0, heal: 135, ammo: 2, itemSlug: "sitrus-berry", cond: "탄약 2발 · 즉각 회복",
     stages: { bronze: { name: "자뭉열매" }, silver: { name: "자뭉열매+" }, gold: { name: "자뭉열매++" }, diamond: { name: "자뭉열매(특제)" } }
   },
   {
-    id: "lum_berry", gen: 1, evoCount: 2, startTier: "bronze", scaleMode: "cooldown", type: "열매", size: 1, cd: 5.8, cdByTier: { bronze: 5.8, silver: 4.8, gold: 3.8, diamond: 2.8 }, heal: 110, ammo: 2, cleanse: true, itemSlug: "lum-berry", cond: "탄약 2발 · 트레이너 HP 회복 + 아군 본체 화상·맹독 & 아군 기물 빙결·감속·혼란 정화",
+    id: "lum_berry", gen: 1, evoCount: 2, startTier: "bronze", scaleMode: "cooldown", type: "열매", size: 1, cd: 5.8, cdByTier: { bronze: 5.8, silver: 4.8, gold: 3.8, diamond: 2.8 }, heal: 110, ammo: 2, cleanse: true, itemSlug: "lum-berry", cond: "탄약 2발 · 아군 [정화]",
     stages: { bronze: { name: "리샘열매" }, silver: { name: "리샘열매+" }, gold: { name: "리샘열매++" }, diamond: { name: "리샘열매(특제)" } }
   },
 
@@ -189,7 +189,7 @@ const CARDS = [
     }
   },
   {
-    id: "squirtle", gen: 1, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "물", size: 2, cd: 4.1, dmg: 42, shield: 50, adjHaste: 1.5, adjMode: "buff", cond: "방어막 획득 + 인접 아군 기물에 가속 1.5s 부여",
+    id: "squirtle", gen: 1, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "물", size: 2, cd: 4.1, dmg: 42, shield: 50, adjHaste: 1.5, adjMode: "buff", cond: "인접 아군 가속 1.5s 부여",
     stages: {
       bronze: { name: "꼬부기", dexId: 7, slug: "squirtle" },
       silver: { name: "어니부기", dexId: 8, slug: "wartortle" },
@@ -198,7 +198,7 @@ const CARDS = [
     }
   },
   {
-    id: "bulbasaur", gen: 1, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "풀", size: 2, cd: 4.8, heal: 64, poison: 12, rankType: "team", rankHeal: 10, cond: "트레이너 HP 회복 + 아군 치유 기물 회복량 +10 성장 & 아군 트레이너 맹독 -4 해독",
+    id: "bulbasaur", gen: 1, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "풀", size: 2, cd: 4.8, heal: 64, poison: 12, rankType: "team", rankHeal: 10, cond: "아군 치유 기물 회복 +10 성장 · 아군 맹독 -4 해독",
     stages: {
       bronze: { name: "이상해씨", dexId: 1, slug: "bulbasaur" },
       silver: { name: "이상해풀", dexId: 2, slug: "ivysaur" },
@@ -216,7 +216,7 @@ const CARDS = [
     }
   },
   {
-    id: "gastly", gen: 1, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "고스트", size: 2, cd: 4.7, dmg: 50, poison: 16, immuneCC: true, cond: "이 기물은 빙결·감속·혼란 면역 + 상대에게 고농도 맹독 부여",
+    id: "gastly", gen: 1, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "고스트", size: 2, cd: 4.7, dmg: 50, poison: 16, immuneCC: true, cond: "상태이상 [면역] · 고농도 [맹독]",
     stages: {
       bronze: { name: "고오스", dexId: 92, slug: "gastly" },
       silver: { name: "고우스트", dexId: 93, slug: "haunter" },
@@ -234,7 +234,7 @@ const CARDS = [
     }
   },
   {
-    id: "abra", gen: 1, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "에스퍼", size: 2, cd: 4.5, dmg: 48, confusion: 24, rankType: "adj", rankDmg: 10, adjMode: "buff", gimmickTag: "혼란", cond: "발동마다 인접 아군 공격 기물 피해 +10 강화 + 적 기물 1기 혼란 부여",
+    id: "abra", gen: 1, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "에스퍼", size: 2, cd: 4.5, dmg: 48, confusion: 24, rankType: "adj", rankDmg: 10, adjMode: "buff", gimmickTag: "혼란", cond: "발동마다 인접 공격 기물 피해 +10 영구 강화",
     stages: {
       bronze: { name: "캐이시", dexId: 63, slug: "abra" },
       silver: { name: "윤겔라", dexId: 64, slug: "kadabra" },
@@ -243,7 +243,7 @@ const CARDS = [
     }
   },
   {
-    id: "mareep", gen: 2, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "전기", size: 2, cd: 4.3, dmg: 46, shield: 36, slow: 2.0, gimmickTag: "감속", cond: "전기자석파 · 적 기물 1기 감속(쿨속도 0.5배) 2.0s 부여",
+    id: "mareep", gen: 2, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "전기", size: 2, cd: 4.3, dmg: 46, shield: 36, slow: 2.0, gimmickTag: "감속", cond: "전기자석파 · 적 1기 [감속] 2.0s",
     stages: {
       bronze: { name: "메리프", dexId: 179, slug: "mareep" },
       silver: { name: "보송송", dexId: 180, slug: "flaaffy" },
@@ -252,7 +252,7 @@ const CARDS = [
     }
   },
   {
-    id: "poliwag", gen: 2, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "물", size: 2, cd: 4.6, dmg: 38, heal: 42, setWeather: "rain", adjHaste: 1.5, adjMode: "buff", gimmickTag: "비", cond: "[날씨] 비 6s 전개 + 트레이너 HP 회복 + 인접 아군 기물에 가속 1.5s 부여",
+    id: "poliwag", gen: 2, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "물", size: 2, cd: 4.6, dmg: 38, heal: 42, setWeather: "rain", adjHaste: 1.5, adjMode: "buff", gimmickTag: "비", cond: "[날씨] 비 6s 전개 · 인접 아군 가속 1.5s",
     stages: {
       bronze: { name: "발챙이", dexId: 60, slug: "poliwag" },
       silver: { name: "슈륙챙이", dexId: 61, slug: "poliwhirl" },
@@ -261,7 +261,7 @@ const CARDS = [
     }
   },
   {
-    id: "cyndaquil", gen: 2, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "불꽃", size: 2, cd: 4.2, dmg: 74, burn: 18, selfBurn: 6, gimmickTag: "자해", cond: "[자해] 아군 트레이너에게 화상 6 부여 후 상대에게 고화력 피해·화상",
+    id: "cyndaquil", gen: 2, evoCount: 3, startTier: "bronze", scaleMode: "output", type: "불꽃", size: 2, cd: 4.2, dmg: 74, burn: 18, selfBurn: 4, gimmickTag: "자해", cond: "[자해] 아군 본체 화상 +4",
     stages: {
       bronze: { name: "브케인", dexId: 155, slug: "cyndaquil" },
       silver: { name: "마그케인", dexId: 156, slug: "quilava" },
@@ -297,7 +297,7 @@ const CARDS = [
     }
   },
   {
-    id: "ninetales", gen: 1, evoCount: 2, startTier: "silver", scaleMode: "output", type: "불꽃", size: 2, cd: 4.6, dmg: 58, burn: 16, setWeather: "sun", gimmickTag: "쾌청", cond: "[날씨] 발동 시 쾌청 6s 전개 + 상대에게 화상 부여",
+    id: "ninetales", gen: 1, evoCount: 2, startTier: "silver", scaleMode: "output", type: "불꽃", size: 2, cd: 4.6, dmg: 58, burn: 16, setWeather: "sun", gimmickTag: "쾌청", cond: "[날씨] 발동 시 쾌청 6s 전개",
     stages: {
       silver: { name: "식스테일", dexId: 37, slug: "vulpix" },
       gold: { name: "나인테일", dexId: 38, slug: "ninetales" },
@@ -305,7 +305,7 @@ const CARDS = [
     }
   },
   {
-    id: "teddiursa", gen: 2, evoCount: 2, startTier: "silver", scaleMode: "output", type: "노말", size: 2, cd: 4.1, dmg: 88, selfDmg: 35, rankType: "self", rankDmg: 26, gimmickTag: "자해", cond: "[자해] 아군 트레이너 HP 35 소모, 매 발동 자가 피해 +26 폭증",
+    id: "teddiursa", gen: 2, evoCount: 2, startTier: "silver", scaleMode: "output", type: "노말", size: 2, cd: 4.1, dmg: 88, selfDmgPct: 0.05, rankType: "self", rankDmg: 26, gimmickTag: "자해", cond: "[자해] 아군 최대 HP 5% 소모 · 매 발동 자가 피해 +26 성장",
     stages: {
       silver: { name: "깜지곰", dexId: 216, slug: "teddiursa" },
       gold: { name: "링곰", dexId: 217, slug: "ursaring" },
@@ -321,7 +321,7 @@ const CARDS = [
     }
   },
   {
-    id: "snover", gen: 4, evoCount: 2, startTier: "silver", scaleMode: "output", type: "얼음", size: 2, cd: 4.7, dmg: 56, freeze: 0.9, setWeather: "snow", gimmickTag: "눈", cond: "[날씨] 발동 시 눈 6s 전개 + 적 기물 1기 빙결 0.9s",
+    id: "snover", gen: 4, evoCount: 2, startTier: "silver", scaleMode: "output", type: "얼음", size: 2, cd: 4.7, dmg: 56, freeze: 0.9, setWeather: "snow", gimmickTag: "눈", cond: "[날씨] 발동 시 눈 6s 전개",
     stages: {
       silver: { name: "눈쓰개", dexId: 459, slug: "snover" },
       gold: { name: "눈설왕", dexId: 460, slug: "abomasnow" },
@@ -337,15 +337,15 @@ const CARDS = [
     }
   },
   {
-    id: "articuno", gen: 1, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "얼음", size: 2, cd: 4.6, dmg: 145, freeze: 1.3, freezeTargets: 2, cond: "전설의 냉기 · 적 기물 2기 동시 빙결 1.3s + 눈 날씨 시 피해 강화",
+    id: "articuno", gen: 1, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "얼음", size: 2, cd: 4.6, dmg: 145, freeze: 1.3, freezeTargets: 2, snowBonusDmg: 0.35, snowBonusFreeze: 0.3, cond: "적 2기 동시 [빙결] 1.3s · 눈 날씨 시 피해 +35% & 빙결 +0.3s 추가",
     stages: { legendary: { name: "프리져", dexId: 144, slug: "articuno" } }
   },
   {
-    id: "zapdos", gen: 1, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "전기", size: 2, cd: 4.2, dmg: 135, teamHaste: 1.8, adjMode: "react", cond: "전설의 번개 · 발동 시 아군 전체 가속 1.8s + 인접 아군 발동 시 충전 +0.5s",
+    id: "zapdos", gen: 1, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "전기", size: 2, cd: 4.2, dmg: 135, teamHaste: 1.8, adjMode: "react", cond: "아군 전체 가속 1.8s · 인접 아군 발동 시 충전 +0.5s",
     stages: { legendary: { name: "썬더", dexId: 145, slug: "zapdos" } }
   },
   {
-    id: "darkrai", gen: 4, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "고스트", size: 2, cd: 4.8, dmg: 120, aoeConfusion: 28, immuneCC: true, gimmickTag: "혼란", cond: "다크홀 · 적 보드 전체 광역 혼란 28 · 적이 혼란 자해 시 이 기물 충전 +0.6s",
+    id: "darkrai", gen: 4, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "고스트", size: 2, cd: 4.8, dmg: 120, aoeConfusion: 28, immuneCC: true, gimmickTag: "혼란", cond: "상태이상 [면역] · 적 혼란 자해 시 이 기물 충전 +0.6s",
     stages: { legendary: { name: "다크라이", dexId: 491, slug: "darkrai" } }
   },
 
@@ -417,31 +417,31 @@ const CARDS = [
     }
   },
   {
-    id: "mewtwo", gen: 1, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "에스퍼", size: 3, cd: 5.5, crit: 0.25, dmg: 245, shield: 120, rankType: "self", rankDmg: 30, cond: "전설 염동력 · 치명타 + 매 발동 자가 피해 +30 성장",
+    id: "mewtwo", gen: 1, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "에스퍼", size: 3, cd: 5.5, crit: 0.25, dmg: 245, shield: 120, rankType: "self", rankDmg: 30, cond: "매 발동 자가 피해 +30 영구 성장",
     stages: { legendary: { name: "뮤츠", dexId: 150, slug: "mewtwo" } }
   },
   {
-    id: "ho_oh", gen: 2, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "불꽃", size: 3, cd: 5.8, dmg: 185, heal: 120, burn: 22, reviveAlly: 1, reviveChargeRatio: 0.75, gimmickTag: "재생", cond: "고유 능력 · [재생]으로 파괴된 아군 기물 1기 복귀 + 복귀 기물 쿨 75% 충전 + 상대 화상",
+    id: "ho_oh", gen: 2, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "불꽃", size: 3, cd: 30.0, heal: 320, burn: 45, reviveAlly: 1, revivePassiveChargeRatio: 0.75, destroyCharge: 10.0, immuneDestroy: true, gimmickTag: "재생", cond: "[파괴 면역] · 파괴된 아군 1기 [재생] · 패시브: 아군 [재생] 시 쿨 75% 충전 / 아군 [파괴] 시 +10s 충전",
     stages: { legendary: { name: "칠색조", dexId: 250, slug: "ho-oh" } }
   },
   {
-    id: "groudon", gen: 3, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "바위", size: 3, cd: 5.8, dmg: 220, shield: 110, burn: 20, startWeather: "sun", setWeather: "sun", gimmickTag: "쾌청", cond: "가뭄 · 전투 시작 & 발동 시 쾌청 전개 + 초중량 피해 & 상대 화상",
+    id: "groudon", gen: 3, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "바위", size: 3, cd: 5.8, dmg: 220, shield: 110, burn: 20, startWeather: "sun", setWeather: "sun", gimmickTag: "쾌청", cond: "가뭄 · 전투 시작 및 발동 시 쾌청 전개",
     stages: { legendary: { name: "그란돈", dexId: 383, slug: "groudon" } }
   },
   {
-    id: "kyogre", gen: 3, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "물", size: 3, cd: 5.6, dmg: 145, heal: 90, multicast: 1, startWeather: "rain", setWeather: "rain", gimmickTag: "비", cond: "잔비 · 전투 시작 & 발동 시 비 전개 + 2연타 폭딜 & 회복",
+    id: "kyogre", gen: 3, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "물", size: 3, cd: 5.6, dmg: 145, heal: 90, multicast: 1, startWeather: "rain", setWeather: "rain", gimmickTag: "비", cond: "잔비 · 전투 시작 및 발동 시 비 전개 · 2연타",
     stages: { legendary: { name: "가이오가", dexId: 382, slug: "kyogre" } }
   },
   {
-    id: "rayquaza", gen: 3, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "드래곤", size: 3, cd: 5.4, crit: 0.30, dmg: 185, clearWeather: true, cond: "에어록 · 발동 시 양측 날씨 즉시 소멸 · 날씨가 없을 때 연속 발동(+1타)",
+    id: "rayquaza", gen: 3, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "드래곤", size: 3, cd: 5.4, crit: 0.30, dmg: 185, clearWeather: true, cond: "에어록 · 전장 날씨 즉시 소멸 (날씨 제거 시 +1.0s 충전 / 무날씨 시 +1연타)",
     stages: { legendary: { name: "레쿠쟈", dexId: 384, slug: "rayquaza" } }
   },
   {
-    id: "giratina", gen: 4, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "고스트", size: 3, cd: 5.4, dmg: 225, shield: 95, distortionWorld: true, gimmickTag: "반전세계", cond: "[반전세계] 이 기물에 적용되는 기물 효과 반전 (빙결→충전 · 감속↔가속 · 혼란→회복 · 충전→역충전)",
+    id: "giratina", gen: 4, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "고스트", size: 3, cd: 5.4, dmg: 225, shield: 95, distortionWorld: true, gimmickTag: "반전세계", cond: "[반전세계] 이 기물에 적용되는 모든 기물 효과 반전",
     stages: { legendary: { name: "기라티나", dexId: 487, slug: "giratina" } }
   },
   {
-    id: "dialga", gen: 4, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "드래곤", size: 3, cd: 5.8, dmg: 195, teamCharge: 1.2, slow: 2.0, slowTargets: 2, gimmickTag: "감속", cond: "시간의 포효 · 아군 전체 쿨 +1.2s 즉시 충전 + 적 기물 2기 감속 2.0s",
+    id: "dialga", gen: 4, evoCount: 0, startTier: "legendary", scaleMode: "output", type: "드래곤", size: 3, cd: 5.8, dmg: 195, teamCharge: 1.2, slow: 2.0, slowTargets: 2, gimmickTag: "감속", cond: "아군 전체 쿨 +1.2s 충전 · 적 2기 [감속] 2.0s",
     stages: { legendary: { name: "디아루가", dexId: 483, slug: "dialga" } }
   }
 ];
@@ -507,10 +507,10 @@ const TIER_COND_UPGRADE = {
     diamond: { cond: "해피너스(이로치) · 아군 트레이너 회복 시 방어막 +90 추가", shieldBonus: 90 }
   },
   machop: {
-    bronze: { cond: "아군 트레이너 HP 피격 시 이 기물 충전 +0.35s & 자가 피해 +11 성장", charge: 0.35 },
-    silver: { cond: "아군 트레이너 HP 피격 시 이 기물 충전 +0.55s & 자가 피해 +11 성장", charge: 0.55 },
-    gold: { cond: "괴력몬 근성 · 아군 트레이너 HP 피격 시 충전 +0.8s & 자가 피해 +11 성장", charge: 0.8 },
-    diamond: { cond: "괴력몬(이로치) · 아군 트레이너 HP 피격 시 충전 +1.05s & 자가 피해 +11 성장", charge: 1.05 }
+    bronze: { cond: "아군 트레이너 HP 피격 시 이 기물 충전 +0.35s & 자가 피해 성장", charge: 0.35 },
+    silver: { cond: "아군 트레이너 HP 피격 시 이 기물 충전 +0.55s & 자가 피해 성장", charge: 0.55 },
+    gold: { cond: "괴력몬 근성 · 아군 트레이너 HP 피격 시 충전 +0.8s & 자가 피해 성장", charge: 0.8 },
+    diamond: { cond: "괴력몬(이로치) · 아군 트레이너 HP 피격 시 충전 +1.05s & 자가 피해 성장", charge: 1.05 }
   },
   lapras: {
     gold: { cond: "아군이 적 기물 빙결 유발 시 이 기물 충전 +0.75s", charge: 0.75 },
@@ -530,17 +530,37 @@ const PVP_GHOST_ARCHETYPES = [
   { name: "반전 자해·파괴 덱", passives: ["flame_orb", "revive_herb"], units: ["teddiursa", "cyndaquil", "voltorb", "bulbasaur"], legend: "giratina" }
 ];
 
-const GIMMICK_GLOSSARY = {
-  "화상": "[트레이너 대상] 상대 트레이너 본체에 누적됩니다. 0.5초마다 화상 수치만큼 피해(방어막에는 50% 효율)를 입히고 스택이 1 감소합니다.",
-  "맹독": "[트레이너 대상] 상대 트레이너 본체에 누적됩니다. 1.0초마다 방어막을 무시하고 맹독 수치만큼 실제 HP 피해를 입히며 감소하지 않습니다.",
-  "혼란": "[기물 대상 · 조건부 반감] 미적용 기물에는 1배, 이미 혼란 상태인 기물에는 0.5배로 누적됩니다. 기물 발동 시 소유자 트레이너에게 현재 수치만큼 자해 피해(방어막 흡수)를 입힌 뒤 스택이 절반(⌊N/2⌋)으로 감소합니다.",
-  "빙결": "[기물 대상] 적 기물 1기의 쿨타임 진행을 지정 시간 동안 완전히 정지시킵니다.",
-  "감속": "[기물 대상] 적 기물의 쿨타임 진행 속도를 지정 시간 동안 0.5배로 늦춥니다.",
-  "파괴": "[기물 대상] 해당 전투가 끝날 때까지 기물이 파괴되어 보드에서 이탈(비활성화)됩니다. 파괴 시 추가 효과는 각 기물의 고유 설명을 따릅니다.",
-  "재생": "[기물 대상] 전투 중 파괴되어 이탈한 아군 기물을 보드로 복귀시킵니다. (기본 쿨타임 0% 복귀)",
-  "자해": "[트레이너 대상] 발동 시 아군 트레이너 HP를 소모하거나 아군 트레이너에게 화상을 거는 대신 높은 화력이나 성장을 얻습니다.",
-  "반전세계": "[기라티나 고유] 기라티나 본인에게 들어오는 모든 기물 대상 효과(아군 버프 포함)가 반전됩니다. (빙결→충전 / 감속↔가속 / 혼란→트레이너 HP 회복 / 충전→역충전)",
-  "날씨": "전개된 날씨에 따라 전투 효과가 활성화됩니다. (☀ 쾌청: 피해·화상 +25% / 🌧 비: 물·전기 쿨속도 1.25배 / 🌪 모래바람: 방어막 +25% / ❄ 눈: 얼음 피해 +20%·빙결 +0.4s)",
-  "탄약": "[기물 대상] 정해진 횟수만큼만 발동할 수 있으며, 잠만보·포인트업으로 탄약을 보충할 수 있습니다.",
-  "고유 전설": "합성·제작·업그레이드로 만들 수 없으며, 보스 조우 등으로만 획득하는 고유 등급입니다."
-};
+const GLOSSARY_ENTRIES = [
+  // 등급 · 기본 규칙
+  { id: "고유 전설", cat: "rule", label: "레전더리 (고유 전설)", target: "등급 규칙", desc: "합성·제작·업그레이드·강등이 불가능하며, 보스 조우 등으로만 획득하는 고유 등급입니다." },
+  { id: "출력 강화형", cat: "rule", label: "출력 강화형", target: "성장 방식", desc: "티어가 올라도 쿨타임은 고정되고 피해·방어막·회복·상태이상 수치가 크게 증가합니다." },
+  { id: "쿨타임 단축형", cat: "rule", label: "쿨타임 단축형", target: "성장 방식", desc: "티어가 오를수록 쿨타임이 눈에 띄게 짧아져 발동 회전율이 빨라집니다." },
+  { id: "테라스탈", cat: "rule", label: "테라스탈 (인챈트)", target: "기물 강화", desc: "기물에 추가 속성을 부여합니다. 해당 스탯이 없는 기물에도 화상·맹독·방어막·급소·혼란·쿨가속을 직접 추가합니다." },
+
+  // 트레이너 본체 대상
+  { id: "화상", cat: "trainer", label: "화상 (Burn)", target: "트레이너 본체", desc: "상대 트레이너 본체에 누적됩니다. 0.5초마다 현재 수치만큼 피해(방어막에는 50% 효율)를 입히고 스택이 1 감소합니다." },
+  { id: "맹독", cat: "trainer", label: "맹독 (Poison)", target: "트레이너 본체", desc: "상대 트레이너 본체에 누적됩니다. 1.0초마다 방어막을 무시하고 현재 수치만큼 실제 HP 피해를 입히며 감소하지 않습니다." },
+  { id: "방어막", cat: "trainer", label: "방어막 (Shield)", target: "트레이너 본체", desc: "트레이너 HP보다 먼저 피해를 흡수합니다. 일반·혼란 피해는 100%, 화상은 50% 효율로 막으며 맹독은 막지 못합니다." },
+  { id: "회복", cat: "trainer", label: "회복 (Heal)", target: "트레이너 본체", desc: "아군 트레이너의 잃은 HP를 회복하며, 직접 회복 시 본체에 걸린 화상과 맹독을 각각 1씩 해독합니다." },
+  { id: "자해", cat: "trainer", label: "자해 (Self-Harm)", target: "트레이너 본체", desc: "발동 시 아군 트레이너의 HP를 소모하거나 본체에 화상을 거는 대신 높은 화력이나 스탯 성장을 얻습니다." },
+
+  // 기물 대상
+  { id: "혼란", cat: "unit", label: "혼란 (Confusion)", target: "기물 · 조건부 반감", desc: "미적용 기물에는 1배, 이미 혼란 상태인 기물에는 0.5배로 누적됩니다. 기물 발동 시 소유자 본체에 현재 수치만큼 자해 피해(방어막 흡수)를 입힌 뒤 스택이 절반(⌊N/2⌋)으로 줄어듭니다." },
+  { id: "빙결", cat: "unit", label: "빙결 (Freeze)", target: "기물 대상", desc: "지정 시간 동안 대상 기물의 쿨타임 진행을 완전히 정지시킵니다." },
+  { id: "감속", cat: "unit", label: "감속 (Slow)", target: "기물 대상", desc: "지정 시간 동안 대상 기물의 쿨타임 진행 속도를 0.5배로 늦춥니다." },
+  { id: "가속", cat: "unit", label: "가속 (Haste)", target: "기물 대상", desc: "지정 시간 동안 대상 기물의 쿨타임 진행 속도를 2배로 끌어올립니다." },
+  { id: "충전", cat: "unit", label: "충전 (Charge)", target: "기물 대상", desc: "대상 기물의 쿨타임 진행도를 즉시 지정 초만큼 채워 발동을 앞당깁니다." },
+  { id: "정화", cat: "unit", label: "정화 (Cleanse)", target: "본체 + 기물", desc: "아군 트레이너 본체의 화상·맹독을 모두 제거하고, 아군 기물의 빙결·감속·혼란을 해제합니다." },
+  { id: "면역", cat: "unit", label: "상태이상 면역", target: "기물 대상", desc: "이 기물은 빙결·감속·혼란의 영향을 받지 않습니다." },
+  { id: "파괴", cat: "unit", label: "파괴 (Destroy)", target: "기물 대상", desc: "해당 전투가 끝날 때까지 기물이 보드에서 이탈(비활성화)됩니다. 파괴 시 추가 효과는 각 기물의 고유 설명을 따릅니다." },
+  { id: "파괴 면역", cat: "unit", label: "파괴 면역", target: "기물 대상", desc: "전투 중 아군·상대의 어떤 효과로도 이 기물은 [파괴]되지 않습니다." },
+  { id: "재생", cat: "unit", label: "재생 (Revive)", target: "기물 대상", desc: "전투 중 [파괴]되어 이탈한 아군 기물을 보드로 복귀시킵니다. 기본 복귀 시 쿨타임은 0%이며, 칠색조가 보드에 있으면 모든 [재생] 기물의 쿨타임이 75% 충전됩니다." },
+  { id: "탄약", cat: "unit", label: "탄약 (Ammo)", target: "기물 대상", desc: "정해진 횟수만큼만 발동할 수 있는 자원입니다. 잠만보의 보충이나 포인트업 도핑약으로 늘릴 수 있습니다." },
+
+  // 고유 · 환경 규칙
+  { id: "반전세계", cat: "special", label: "반전세계 (기라티나 고유)", target: "기물 효과 반전", desc: "기라티나 본인에게 들어오는 모든 기물 대상 효과(아군 버프 포함)의 방향이 뒤집힙니다. (빙결→충전 / 감속↔가속 / 혼란→트레이너 HP 회복 / 충전→역충전)" },
+  { id: "날씨", cat: "special", label: "날씨 (Weather)", target: "공유 전장 환경", desc: "전장 전체에 1개의 날씨가 공유되며 새 날씨 전개 시 덮어씌워집니다. (☀ 쾌청: 피해·화상 +25% / 🌧 비: 물·전기 쿨속도 1.25배 / 🌪 모래바람: 방어막 +25% / ❄ 눈: 얼음 피해 +20% · 빙결 +0.4s)" },
+  { id: "시공의 균열", cat: "special", label: "시공의 균열", target: "전투 시간 제한", desc: "전투 시작 20초에 예고되고 30초부터 개방됩니다. 0.25초마다 양측 트레이너에게 점점 커지는 피해(방어막 우선 흡수)를 입히며, 60초까지 생존 시 플레이어 승리로 종료됩니다." }
+];
+
+const GIMMICK_GLOSSARY = Object.fromEntries(GLOSSARY_ENTRIES.map(e => [e.id, e.desc]));

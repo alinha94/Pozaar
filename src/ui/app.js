@@ -7,7 +7,7 @@ let hoveredSlot = null;
 let rafId = null;
 let lastTs = 0;
 
-const SAVE_KEY = "POZAAR_V06_RUN_SAVE";
+const SAVE_KEY = "POZAAR_V07_RUN_SAVE";
 
 const runState = {
   started: false,
@@ -85,7 +85,7 @@ function unlockedSlotsForDay(day) { return Math.min(10, 5 + day); }
 
 function computeChecksum(payloadStr) {
   let h = 0x811c9dc5;
-  const salt = "POZAAR_V06_GUARD_";
+  const salt = "POZAAR_V07_GUARD_";
   const s = salt + payloadStr;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);
@@ -131,21 +131,18 @@ function guardAction(actionName) {
 function serializeUnit(u) {
   return {
     cardId: u.cardId, tier: u.tier, tera: u.tera, origin: u.origin || "shop",
-    dmg: u.dmg, shield: u.shield, heal: u.heal, crit: u.crit,
-    burn: u.burn, poison: u.poison, confusion: u.confusion, aoeConfusion: u.aoeConfusion,
-    cd: u.cd, cdMod: u.cdMod || 0, maxAmmo: u.maxAmmo
+    vitMods: { ...(u.vitMods || defaultVitMods()) },
+    cdMod: u.cdMod || 0, maxAmmo: u.maxAmmo
   };
 }
 
 function restoreUnit(x) {
   const u = makeUnit(x.cardId, "player", x.tier, x.tera || "none", x.origin || "shop");
-  u.dmg = x.dmg; u.shield = x.shield; u.heal = x.heal; u.crit = x.crit;
-  if (typeof x.burn === "number") u.burn = x.burn;
-  if (typeof x.poison === "number") u.poison = x.poison;
-  if (typeof x.confusion === "number") u.confusion = x.confusion;
-  if (typeof x.aoeConfusion === "number") u.aoeConfusion = x.aoeConfusion;
-  if (typeof x.cd === "number") u.cd = Math.max(COOL_FLOOR, x.cd);
+  if (x.vitMods && typeof x.vitMods === "object") {
+    u.vitMods = { ...defaultVitMods(), ...x.vitMods };
+  }
   if (typeof x.cdMod === "number") u.cdMod = x.cdMod;
+  setUnitTier(u, u.tier);
   if (x.maxAmmo !== undefined) { u.maxAmmo = x.maxAmmo; u.ammo = x.maxAmmo; }
   return u;
 }
@@ -303,35 +300,60 @@ function typeBadgeHtml(typeKo, showText = true) {
   return `<span class="type-pill" style="border-color:${meta.color};background:${meta.bg};color:${meta.color}">${iconTag}<span>${typeKo}</span></span>`;
 }
 
-function getGimmickExplanation(u) {
-  if (typeof GIMMICK_GLOSSARY === "undefined") return "";
-  const tags = [];
-  const added = new Set();
-  const addTag = (key) => {
-    if (!added.has(key) && GIMMICK_GLOSSARY[key]) {
-      added.add(key);
-      tags.push(`<strong>[${key}]</strong> ${GIMMICK_GLOSSARY[key]}`);
-    }
-  };
-  if (u.tier === "legendary") addTag("고유 전설");
-  if (u.gimmickTag) addTag(u.gimmickTag);
-  if (u.distortionWorld) addTag("반전세계");
-  if (u.burn > 0 || u.explodeBurn > 0 || u.selfBurn > 0 || u.tera === "fire") addTag("화상");
-  if (u.poison > 0 || u.tera === "poison") addTag("맹독");
-  if (u.confusion > 0 || u.aoeConfusion > 0 || u.tera === "ghost") addTag("혼란");
-  if (u.freeze > 0) addTag("빙결");
-  if (u.slow > 0) addTag("감속");
-  if (u.setWeather || u.startWeather) addTag("날씨");
-  if (u.ammo !== null) addTag("탄약");
-  return tags.join("<br/>");
+function getUnitKeywordIds(u) {
+  const keys = [];
+  const add = (k) => { if (k && !keys.includes(k) && typeof GIMMICK_GLOSSARY !== "undefined" && GIMMICK_GLOSSARY[k]) keys.push(k); };
+  if (u.tier === "legendary") add("고유 전설");
+  if (u.distortionWorld) add("반전세계");
+  if (u.immuneDestroy) add("파괴 면역");
+  if (u.reviveAlly > 0) add("재생");
+  if (u.selfDestructAfter > 0 || u.destroyCharge > 0) add("파괴");
+  if (u.destroyCharge > 0 || u.revivePassiveChargeRatio > 0 || u.adjCharge > 0 || u.teamCharge > 0) add("충전");
+  if (u.selfDmg > 0 || u.selfBurn > 0) add("자해");
+  if (u.burn > 0 || u.explodeBurn > 0 || u.selfBurn > 0 || u.tera === "fire") add("화상");
+  if (u.poison > 0 || u.tera === "poison") add("맹독");
+  if (u.confusion > 0 || u.aoeConfusion > 0 || u.tera === "ghost") add("혼란");
+  if (u.freeze > 0) add("빙결");
+  if (u.slow > 0) add("감속");
+  if (u.cleanse) add("정화");
+  if (u.immuneCC || u.tera === "ghost") add("면역");
+  if (u.tera !== "none") add("테라스탈");
+  if (u.setWeather || u.startWeather || u.clearWeather) add("날씨");
+  if (u.ammo !== null || u.reloadAmmo > 0) add("탄약");
+  return keys;
+}
+
+function renderKeywordChipsHtml(u, interactive = false) {
+  const keys = getUnitKeywordIds(u);
+  if (!keys.length) return "";
+  return `<div class="kw-chips-row">${keys.map(k => {
+    const label = k === "고유 전설" ? "✦ 레전더리" : `#${k}`;
+    const cls = k === "고유 전설" ? "kw-chip legend" : "kw-chip";
+    return interactive
+      ? `<button type="button" class="${cls}" data-gloss-key="${k}" title="용어 사전에서 '${k}' 규칙 보기">${label}</button>`
+      : `<span class="${cls}">${label}</span>`;
+  }).join("")}</div>`;
 }
 
 function formatUnitDynamicCondition(u) {
   if (u.selfDestructAfter > 0) {
     const parts = [];
-    if (u.explodeDmg > 0) parts.push(`상대 트레이너에게 피해 ${u.explodeDmg}`);
-    if (u.explodeBurn > 0) parts.push(`상대 트레이너에게 화상 ${u.explodeBurn}`);
-    return `${u.selfDestructAfter}회 발동 후 스스로 [파괴] · [파괴 시] ${parts.join(" + ")}`;
+    if (u.explodeDmg > 0) parts.push(`피해 ${u.explodeDmg}`);
+    if (u.explodeBurn > 0) parts.push(`화상 ${u.explodeBurn}`);
+    return `${u.selfDestructAfter}회 발동 후 [파괴] · [파괴 시] ${parts.join(" + ")}`;
+  }
+  if (u.cardId === "geodude") return `발동마다 자가 피해 +${u.rankDmg} · 방어막 +${u.rankShield} 영구 성장`;
+  if (u.cardId === "bulbasaur") return `아군 치유 기물 회복 +${u.rankHeal} 성장 · 아군 맹독 -4 해독`;
+  if (u.cardId === "machop") return `${(u.cond || "").replace("자가 피해 성장", `자가 피해 +${u.rankDmg} 성장`)}`;
+  if (u.cardId === "abra") return `발동마다 인접 공격 기물 피해 +${u.rankDmg} 영구 강화`;
+  if (u.cardId === "beldum") return `3칸 코어 · 발동마다 인접 아군 공격 기물 피해 +${u.rankDmg} 영구 강화`;
+  if (u.cardId === "gible") return `모래바람일 때 연속 발동(+1타) + 매 발동 자가 피해 +${u.rankDmg} 성장`;
+  if (u.cardId === "dratini") return `티어 상승 시 쿨 단축 + 매 발동 자가 피해 +${u.rankDmg} 성장`;
+  if (u.cardId === "cyndaquil") return `[자해] 아군 본체 화상 +${u.selfBurn}`;
+  if (u.cardId === "teddiursa") {
+    const pct = Math.round((u.selfDmgPct || 0.05) * 100);
+    const est = Math.max(15, Math.round((u.side === "enemy" ? battle.enemyMaxHp : battle.playerMaxHp) * (u.selfDmgPct || 0.05)));
+    return `[자해] 아군 최대 HP ${pct}%(현재 ${est}) 소모 · 매 발동 자가 피해 +${u.rankDmg} 성장`;
   }
   return u.cond || "";
 }
@@ -343,26 +365,34 @@ function buildUnitActiveStatList(u) {
     const deltaStr = u.rankBonusDmg > 0 ? ` (+${u.rankBonusDmg})` : "";
     list.push({ cls: "dmg", label: `피해 ${val}${deltaStr}` });
   }
-  if (unitCanGainShield(u)) {
-    const val = (u.shield + u.rankBonusShield) > 0 ? (u.shield + u.rankBonusShield) : (u.tera === "steel" ? 35 : 0);
+  const effShield = getUnitEffectiveShield(u);
+  if (effShield > 0 || u.rankShield > 0) {
     const deltaStr = u.rankBonusShield > 0 ? ` (+${u.rankBonusShield})` : "";
-    if (val > 0 || u.rankShield > 0) list.push({ cls: "shd", label: `방어막 ${val}${deltaStr}` });
+    list.push({ cls: "shd", label: `방어막 ${effShield}${deltaStr}` });
   }
   if (unitCanHeal(u)) {
     const val = u.heal + u.rankBonusHeal;
     const deltaStr = u.rankBonusHeal > 0 ? ` (+${u.rankBonusHeal})` : "";
-    list.push({ cls: "heal", label: `트레이너 HP 회복 ${val}${deltaStr}` });
+    list.push({ cls: "heal", label: `회복 ${val}${deltaStr}` });
   }
-  if (u.burn > 0) list.push({ cls: "dot", label: `상대 화상 ${u.burn}` });
-  if (u.poison > 0) list.push({ cls: "dot", label: `상대 맹독 ${u.poison}` });
-  if (u.confusion > 0) list.push({ cls: "conf", label: `적 1기 혼란 ${u.confusion}` });
-  if (u.aoeConfusion > 0) list.push({ cls: "conf", label: `적 전체 혼란 ${u.aoeConfusion}` });
-  if (u.freeze > 0) list.push({ cls: "shd", label: `적 ${u.freezeTargets > 1 ? `${u.freezeTargets}기` : "1기"} 빙결 ${u.freeze}s` });
-  if (u.slow > 0) list.push({ cls: "dot", label: `적 ${u.slowTargets > 1 ? `${u.slowTargets}기` : "1기"} 감속 ${u.slow}s` });
+  const effBurn = getUnitEffectiveBurn(u);
+  if (effBurn > 0) list.push({ cls: "dot", label: `화상 ${effBurn}` });
+  const effPoison = getUnitEffectivePoison(u);
+  if (effPoison > 0) list.push({ cls: "dot", label: `맹독 ${effPoison}` });
+  const effConf = getUnitEffectiveConfusion(u);
+  if (effConf > 0) list.push({ cls: "conf", label: `혼란 ${effConf}` });
+  if (u.aoeConfusion > 0) list.push({ cls: "conf", label: `광역 혼란 ${u.aoeConfusion}` });
+  if (u.freeze > 0) list.push({ cls: "shd", label: `빙결 ${u.freeze}s${u.freezeTargets > 1 ? `×${u.freezeTargets}` : ""}` });
+  if (u.slow > 0) list.push({ cls: "dot", label: `감속 ${u.slow}s${u.slowTargets > 1 ? `×${u.slowTargets}` : ""}` });
   if (unitCanCrit(u)) {
     const critPct = Math.round((u.crit + (u.tera === "fighting" ? 0.5 : 0)) * 100);
     list.push({ cls: "crit", label: `급소 ${critPct}%` });
   }
+  if (u.tera === "electric") list.push({ cls: "tera", label: `⚡쿨속 +15% (실질 ${getUnitEffectiveCd(u)}s)` });
+  if (u.tera === "ghost" && !u.immuneCC) list.push({ cls: "tera", label: `상태이상 면역` });
+  if (u.reviveAlly > 0) list.push({ cls: "heal", label: `재생 ${u.reviveAlly}기` });
+  if (u.immuneDestroy) list.push({ cls: "shd", label: `파괴 면역` });
+  if (u.destroyCharge > 0) list.push({ cls: "crit", label: `파괴 시 +${u.destroyCharge}s 충전` });
   return list;
 }
 
@@ -371,37 +401,30 @@ function unitTooltipHtml(u) {
   const urls = spriteUrlsForStage(base, u.tier, u.tera !== "none");
   const teraLabel = TERA_TYPES.find(t => t.id === u.tera)?.label || "없음";
   const activeStats = buildUnitActiveStatList(u);
-  const extraParts = [];
-  if (u.adjHaste) extraParts.push(`인접가속 ${u.adjHaste}s`);
-  if (u.teamHaste) extraParts.push(`아군 전체 가속 ${u.teamHaste}s`);
-  if (u.adjCharge) extraParts.push(`인접충전 +${u.adjCharge}s`);
-  if (u.teamCharge) extraParts.push(`아군 전체 충전 +${u.teamCharge}s`);
-  if (u.multicast) extraParts.push(`연속 +${u.multicast}`);
-  if (u.immuneCC) extraParts.push("빙결·감속·혼란 면역");
-  if (u.cleanse) extraParts.push("정화");
-  if (u.selfDmg) extraParts.push(`아군 트레이너 자해 HP-${u.selfDmg}`);
-  if (u.selfBurn) extraParts.push(`아군 트레이너 화상 +${u.selfBurn}`);
-  if (u.selfDestructAfter) extraParts.push(`${u.selfDestructAfter}회 발동 후 [파괴] → [파괴 시] 피해 ${u.explodeDmg}${u.explodeBurn > 0 ? ` + 화상 ${u.explodeBurn}` : ""}`);
-  if (u.reviveAlly) extraParts.push(`파괴 아군 부활${u.reviveChargeRatio > 0 ? ` (쿨 ${Math.round(u.reviveChargeRatio * 100)}% 충전)` : ""}`);
-  if (u.reloadAmmo) extraParts.push("탄약 +1 보충");
-  if (u.confusionStacks > 0) extraParts.push(`현재 이 기물 혼란 ${u.confusionStacks}`);
-  const glossaryHtml = getGimmickExplanation(u);
+  const cdText = u.tera === "electric" ? `쿨 ${u.cd}s → ${getUnitEffectiveCd(u)}s` : `쿨 ${u.cd}s`;
+  const liveStates = [];
+  if (u.confusionStacks > 0) liveStates.push(`현재 혼란 ${u.confusionStacks}`);
+  if (u.freezeTimer > 0) liveStates.push(`빙결 ${u.freezeTimer.toFixed(1)}s`);
+  if (u.paralyzeTimer > 0) liveStates.push(`감속 ${u.paralyzeTimer.toFixed(1)}s`);
+  if (u.hasteTimer > 0) liveStates.push(`가속 ${u.hasteTimer.toFixed(1)}s`);
+  const kwHtml = renderKeywordChipsHtml(u, false);
 
   return `
     <div class="tt-head">
       ${dotImgHtml(urls.artwork || urls.primary, urls.primary, u.name, "tt-art")}
       <div>
         <div class="tt-title">${u.name}${u.origin === "generated" ? " [개별 생성]" : ""}</div>
-        <div class="tt-sub">${base.gen || 1}세대 · ${u.type} · ${u.size}칸 · ${TIER_LABEL[u.tier]} · 쿨 ${u.cd}s</div>
+        <div class="tt-sub">${base.gen || 1}세대 · ${u.type} · ${u.size}칸 · ${TIER_LABEL[u.tier]} · ${cdText}</div>
         <div class="tt-sub">${base.scaleMode === "cooldown" ? "⏱ 쿨타임 단축형" : "⚔️ 출력 강화형"}</div>
       </div>
     </div>
     ${activeStats.length ? `<div class="tt-row">${activeStats.map(s => `<strong>${s.label}</strong>`).join(" · ")}</div>` : `<div class="tt-row">보조·유틸리티 전용</div>`}
-    ${extraParts.length ? `<div class="tt-row">${extraParts.join(" · ")}</div>` : ""}
+    ${liveStates.length ? `<div class="tt-row" style="color:#f5d0fe;">진행 중: ${liveStates.join(" · ")}</div>` : ""}
     ${u.tera !== "none" ? `<div class="tt-row">테라스탈: ${teraLabel}</div>` : ""}
     ${u.ammo !== null ? `<div class="tt-row">탄약 ${u.ammo}/${u.maxAmmo ?? u.ammo}</div>` : ""}
     ${formatUnitDynamicCondition(u) ? `<div class="tt-cond">${formatUnitDynamicCondition(u)}</div>` : ""}
-    ${glossaryHtml ? `<div class="tt-glossary">${glossaryHtml}</div>` : ""}
+    ${kwHtml}
+    ${kwHtml ? `<div class="tt-kw-hint">상세 규칙은 기물 클릭 후 키워드 또는 상단 [📘 용어 사전] 참고</div>` : ""}
   `;
 }
 
@@ -423,32 +446,33 @@ function updateAdjacentHighlights() {
 function applyVitaminToUnit(vitIdx, u) {
   const v = runState.lootVitamins[vitIdx];
   if (!v || !u) return;
-  if (v.stat === "dmg") u.dmg += v.val;
-  else if (v.stat === "shield") u.shield += v.val;
-  else if (v.stat === "heal") u.heal += v.val;
-  else if (v.stat === "crit") u.crit = Math.min(1.0, Number((u.crit + v.val).toFixed(2)));
+  if (!u.vitMods) u.vitMods = defaultVitMods();
+  if (v.stat === "dmg") u.vitMods.dmg += v.val;
+  else if (v.stat === "shield") u.vitMods.shield += v.val;
+  else if (v.stat === "heal") u.vitMods.heal += v.val;
+  else if (v.stat === "crit") u.vitMods.crit = Number(((u.vitMods.crit || 0) + v.val).toFixed(2));
   else if (v.stat === "cd") {
     u.cdMod = Number(((u.cdMod || 0) + v.val).toFixed(2));
-    u.cd = Math.max(COOL_FLOOR, Number((u.cd + v.val).toFixed(2)));
   } else if (v.stat === "ammo") {
     if (u.maxAmmo !== null) {
       u.maxAmmo += v.val;
       u.ammo = u.maxAmmo;
     } else if (u.dmg > 0) {
-      u.dmg += 12;
+      u.vitMods.dmg += 12;
     } else if (u.shield > 0) {
-      u.shield += 12;
+      u.vitMods.shield += 12;
     } else {
-      u.heal += 12;
+      u.vitMods.heal += 12;
     }
   } else if (v.stat === "status") {
     let applied = false;
-    if (u.burn > 0) { u.burn += v.val; applied = true; }
-    if (u.poison > 0) { u.poison += v.val; applied = true; }
-    if (u.confusion > 0) { u.confusion += v.val; applied = true; }
-    if (u.aoeConfusion > 0) { u.aoeConfusion += v.val; applied = true; }
-    if (!applied) u.confusion += v.val; // 상태이상 미보유 기물에도 혼란 +5 신규 부여!
+    if (u.burn > 0) { u.vitMods.burn += v.val; applied = true; }
+    if (u.poison > 0) { u.vitMods.poison += v.val; applied = true; }
+    if (u.confusion > 0) { u.vitMods.confusion += v.val; applied = true; }
+    if (u.aoeConfusion > 0) { u.vitMods.aoeConfusion += v.val; applied = true; }
+    if (!applied) u.vitMods.confusion += v.val;
   }
+  setUnitTier(u, u.tier);
   runState.lootVitamins.splice(vitIdx, 1);
   pushLog(`${u.name}에게 ${v.name} 사용 (${v.label})`, "system", "log-sys");
   renderAll();
@@ -519,8 +543,9 @@ function beginRun() {
   battle.playerBurn = 0; battle.enemyBurn = 0;
   battle.playerPoison = 0; battle.enemyPoison = 0;
   battle.burnTickTimer = 0; battle.poisonTickTimer = 0;
-  battle.playerWeather = "none"; battle.playerWeatherLeft = 0;
-  battle.enemyWeather = "none"; battle.enemyWeatherLeft = 0;
+  battle.weather = "none"; battle.weatherLeft = 0;
+  battle.pendingActions = [];
+  battle.leftoversTimer = { player: 0, enemy: 0 };
   battle.logs = []; battle.stats = {};
   prepareDoorsForHour();
   pushLog(`${runState.trainerName} ${runState.mode === "sandbox" ? "테스트 모드" : "여정"} 시작! (Day 1 HP ${battle.playerMaxHp})`, "system", "log-sys");
@@ -588,14 +613,14 @@ function buildPokemonOffers(filterFn, useTrainerWeight) {
 }
 
 function prepareDoorsForHour() {
-  battle.stats = {}; battle.lastEventAt = {}; battle.time = 0; battle.riftActive = false;
+  battle.stats = {}; battle.lastEventAt = {}; battle.time = 0; battle.riftWarned = false; battle.riftActive = false; battle.riftTickTimer = 0; battle.riftTickCount = 0; battle.riftTimeoutWin = false;
   battle.playerMaxHp = computePlayerMaxHp();
   battle.enemyMaxHp = computeEnemyMaxHp("pvp");
   battle.playerHp = battle.playerMaxHp; battle.enemyHp = battle.enemyMaxHp;
   battle.playerShield = 0; battle.enemyShield = 0;
   battle.playerBurn = 0; battle.enemyBurn = 0;
   battle.playerPoison = 0; battle.enemyPoison = 0;
-  battle.burnTickTimer = 0; battle.poisonTickTimer = 0; battle.leftoversTimer = 0;
+  battle.burnTickTimer = 0; battle.poisonTickTimer = 0; battle.leftoversTimer = { player: 0, enemy: 0 }; battle.pendingActions = [];
   battle.enemyBoard = []; battle.enemyPassives = [];
   runState.enemyLabel = "상대 보드";
   runState.doorPicked = false; runState.eventClaimed = false; runState.shopOffers = [];
@@ -783,7 +808,7 @@ function finishRunOutcome() {
     return;
   }
   const door = runState.doors[runState.activeDoorIdx];
-  const playerWin = battle.enemyHp <= 0 && battle.playerHp > 0;
+  const playerWin = (battle.enemyHp <= 0 && battle.playerHp > 0) || (battle.riftTimeoutWin && battle.playerHp > 0);
   gainExp(1);
 
   if (door && door.id.startsWith("pve")) {
@@ -963,8 +988,11 @@ function renderDoors() {
 function buildSurfaceStatPills(u) {
   const pills = [];
   const totalDmg = u.dmg + u.rankBonusDmg;
-  const totalShd = u.shield + u.rankBonusShield;
+  const totalShd = getUnitEffectiveShield(u);
   const totalHeal = u.heal + u.rankBonusHeal;
+  const effBurn = getUnitEffectiveBurn(u);
+  const effPoison = getUnitEffectivePoison(u);
+  const effConf = getUnitEffectiveConfusion(u);
   if (totalDmg > 0) {
     const dTag = u.rankBonusDmg > 0 ? `<span class="delta-up">+${u.rankBonusDmg}</span>` : "";
     pills.push(`<span class="sp-pill dmg">⚔${totalDmg}${dTag}</span>`);
@@ -977,14 +1005,20 @@ function buildSurfaceStatPills(u) {
     const hTag = u.rankBonusHeal > 0 ? `<span class="delta-up">+${u.rankBonusHeal}</span>` : "";
     pills.push(`<span class="sp-pill heal">💚${totalHeal}${hTag}</span>`);
   }
-  if (u.burn > 0) pills.push(`<span class="sp-pill dot">🔥${u.burn}</span>`);
-  if (u.poison > 0) pills.push(`<span class="sp-pill dot">☠${u.poison}</span>`);
-  if (u.confusion > 0) pills.push(`<span class="sp-pill conf">💫${u.confusion}</span>`);
+  if (effBurn > 0) pills.push(`<span class="sp-pill dot">🔥${effBurn}</span>`);
+  if (effPoison > 0) pills.push(`<span class="sp-pill dot">☠${effPoison}</span>`);
+  if (effConf > 0) pills.push(`<span class="sp-pill conf">💫${effConf}</span>`);
   if (u.aoeConfusion > 0) pills.push(`<span class="sp-pill conf">💫광${u.aoeConfusion}</span>`);
+  if (u.tera !== "none") {
+    const tName = { fire: "불꽃", poison: "독", steel: "강철", fighting: "격투", ghost: "고스트", electric: "전기⚡" }[u.tera] || u.tera;
+    pills.push(`<span class="sp-pill tera">✦${tName}</span>`);
+  }
   if (u.confusionStacks > 0) pills.push(`<span class="sp-pill conf">혼란${u.confusionStacks}</span>`);
   if (u.freezeTimer > 0) pills.push(`<span class="sp-pill shd">❄${u.freezeTimer.toFixed(1)}s</span>`);
   if (u.paralyzeTimer > 0) pills.push(`<span class="sp-pill dot">⚠감속</span>`);
   if (u.hasteTimer > 0) pills.push(`<span class="sp-pill tag">⚡가속</span>`);
+  if (u.immuneDestroy) pills.push(`<span class="sp-pill shd">🛡파괴면역</span>`);
+  if (u.destroyCharge > 0) pills.push(`<span class="sp-pill tag">파괴+${u.destroyCharge}s</span>`);
   if (u.selfDestructAfter > 0) {
     pills.push(`<span class="sp-pill tag">파괴 ${u.castsThisBattle}/${u.selfDestructAfter}</span>`);
   } else if (u.gimmickTag) {
@@ -1010,7 +1044,7 @@ function renderUnitCard(u, area, idx, targetArray) {
     u.destroyed ? "destroyed-unit" : "",
     u.freezeTimer > 0 ? "status-freeze" : "", u.paralyzeTimer > 0 ? "status-paralyze" : "",
     u.confusionStacks > 0 ? "status-confused" : "",
-    u.hasteTimer > 0 ? "status-haste" : "", u.lunge ? "lunge" : "", u.critFlash ? "crit-flash" : ""
+    u.hasteTimer > 0 ? "status-haste" : "", (u.lungeUntil > battle.time) ? "lunge" : "", (u.critFlashUntil > battle.time) ? "crit-flash" : ""
   ].filter(Boolean).join(" ");
   card.draggable = area === "player" || area === "pc";
   card.setAttribute("data-tt-kind", "unit");
@@ -1091,7 +1125,7 @@ function renderUnitCard(u, area, idx, targetArray) {
 function renderBoardContainer(elId, board, area, unlockedCap) {
   const el = document.getElementById(elId);
   el.className = area === "pc" ? "board-grid board-slots-10 pc-box-grid" : "board-grid board-slots-10";
-  const activeWeather = area === "enemy" ? battle.enemyWeather : battle.playerWeather;
+  const activeWeather = battle.weather;
   if ((area === "player" || area === "enemy") && activeWeather !== "none") el.classList.add(`weather-${activeWeather}`);
   el.innerHTML = "";
   const used = boardUsed(board);
@@ -1164,12 +1198,16 @@ function renderInspector() {
     ? `<div class="inspector-stats-row">${activeStats.map(s => `<span class="ist-pill ${s.cls}">${s.label}</span>`).join("")}</div>`
     : `<div class="muted" style="margin:4px 0;">보조·유틸리티 전용 기물</div>`;
   box.innerHTML = `
-    <strong>${u.name}</strong> (${area === "enemy" ? "상대 · " : ""}${u.gen || 1}세대 · ${u.type} · ${u.size}칸 · ${TIER_LABEL[u.tier]} · 쿨 ${u.cd}s · ${u.scaleMode === "cooldown" ? "쿨타임 단축형" : "출력 강화형"})
+    <strong>${u.name}</strong> (${area === "enemy" ? "상대 · " : ""}${u.gen || 1}세대 · ${u.type} · ${u.size}칸 · ${TIER_LABEL[u.tier]} · 쿨 ${u.tera === "electric" ? `${u.cd}s→${getUnitEffectiveCd(u)}s` : `${u.cd}s`} · ${u.scaleMode === "cooldown" ? "쿨타임 단축형" : "출력 강화형"})
     ${statsRowHtml}
     ${formatUnitDynamicCondition(u) ? `<span class="log-cond">${formatUnitDynamicCondition(u)}</span>` : ""}
-    ${getGimmickExplanation(u) ? `<div class="tt-glossary" style="margin-top:6px;">${getGimmickExplanation(u)}</div>` : ""}
+    ${renderKeywordChipsHtml(u, true)}
     ${actionRow}
   `;
+
+  box.querySelectorAll("[data-gloss-key]").forEach(btn => {
+    btn.onclick = () => openGlossary(btn.getAttribute("data-gloss-key"));
+  });
 
   if (canSandboxTier) {
     const downBtn = document.getElementById("actTierDown");
@@ -1452,13 +1490,18 @@ function renderAll() {
   document.getElementById("enemyHpText").textContent = `HP ${Math.round(battle.enemyHp)} / ${battle.enemyMaxHp}`;
   document.getElementById("enemyHpBar").style.width = `${Math.max(0, (battle.enemyHp / battle.enemyMaxHp) * 100)}%`;
   document.getElementById("timerText").textContent = `${battle.time.toFixed(1)}s`;
-  const wLabel = { none: "없음", sun: "☀ 쾌청", rain: "🌧 비", sand: "🌪 모래바람", snow: "❄ 눈" }[battle.playerWeather];
-  document.getElementById("weatherText").textContent = battle.playerWeatherLeft > 0 ? `${wLabel} (${battle.playerWeatherLeft.toFixed(1)}s)` : wLabel;
+  const wLabel = { none: "없음", sun: "☀ 쾌청", rain: "🌧 비", sand: "🌪 모래바람", snow: "❄ 눈" }[battle.weather];
+  document.getElementById("weatherText").textContent = battle.weatherLeft > 0 ? `${wLabel} (${battle.weatherLeft.toFixed(1)}s)` : wLabel;
   document.getElementById("statusBanner").textContent = battle.running ? (battle.paused ? "일시정지" : "전투 중") : (runState.mode === "sandbox" ? "테스트 대기" : (runState.doorPicked ? (battle.enemyBoard.length ? "전투 대기" : "조우 진행 중") : "문을 선택하세요"));
-  document.getElementById("riftBadge").classList.toggle("hidden", !battle.riftActive);
+  const riftEl = document.getElementById("riftBadge");
+  const showRiftBadge = battle.riftActive || battle.riftWarned;
+  riftEl.classList.toggle("hidden", !showRiftBadge);
+  riftEl.classList.toggle("warn", battle.riftWarned && !battle.riftActive);
   if (battle.riftActive) {
-    const rps = Math.round(40 + Math.max(0, battle.time - 25) * 18);
-    document.getElementById("riftBadge").textContent = `시공의 균열 (-${rps}/s)`;
+    const nextTickDmg = 8 + (battle.riftTickCount + 1) * 3;
+    riftEl.textContent = `🌀 시공의 균열 (-${nextTickDmg}/0.25s)`;
+  } else if (battle.riftWarned) {
+    riftEl.textContent = `⚠ 균열 예고 (${Math.max(0, 30 - battle.time).toFixed(1)}s)`;
   }
   document.querySelector(".arena-card").classList.toggle("rift-active", battle.riftActive);
   syncHoveredTooltipLive();
@@ -1529,13 +1572,54 @@ function loop(ts) {
   lastTs = ts;
   const wasRunning = battle.running;
   stepBattle(dt);
-  if (typeof tickCanvasFx === "function") tickCanvasFx(dt, battle.playerWeather);
+  if (typeof tickCanvasFx === "function") tickCanvasFx(dt, battle.weather);
   renderAll();
   if (battle.running) rafId = requestAnimationFrame(loop);
   else if (wasRunning) { openRecap(); finishRunOutcome(); renderAll(); }
 }
 
+
+let highlightedGlossaryKey = null;
+
+function renderGlossary() {
+  const catF = document.getElementById("glossaryCatFilter").value;
+  const q = (document.getElementById("glossarySearchInput").value || "").trim().toLowerCase();
+  const entries = (typeof GLOSSARY_ENTRIES !== "undefined" ? GLOSSARY_ENTRIES : []).filter(e => {
+    if (catF !== "all" && e.cat !== catF) return false;
+    if (q) {
+      const blob = `${e.id} ${e.label} ${e.target} ${e.desc}`.toLowerCase();
+      if (!blob.includes(q)) return false;
+    }
+    return true;
+  });
+  const grid = document.getElementById("glossaryGrid");
+  grid.innerHTML = entries.map(e => `
+    <div class="glossary-card ${highlightedGlossaryKey === e.id ? "highlight" : ""}" data-gloss-card="${e.id}">
+      <div class="glossary-head">
+        <strong>${e.label}</strong>
+        <span class="glossary-target">${e.target}</span>
+      </div>
+      <div class="glossary-desc">${e.desc}</div>
+    </div>
+  `).join("");
+  if (highlightedGlossaryKey) {
+    const targetCard = grid.querySelector(`[data-gloss-card="${highlightedGlossaryKey}"]`);
+    if (targetCard) targetCard.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+}
+
+function openGlossary(focusKey = null) {
+  highlightedGlossaryKey = focusKey;
+  document.getElementById("glossaryCatFilter").value = "all";
+  document.getElementById("glossarySearchInput").value = "";
+  renderGlossary();
+  document.getElementById("glossaryDialog").showModal();
+}
+
 document.getElementById("btnPokedex").onclick = () => { renderPokedex(); document.getElementById("pokedexDialog").showModal(); };
+document.getElementById("btnGlossary").onclick = () => openGlossary(null);
+document.getElementById("glossaryCatFilter").onchange = () => { highlightedGlossaryKey = null; renderGlossary(); };
+document.getElementById("glossarySearchInput").oninput = () => { highlightedGlossaryKey = null; renderGlossary(); };
 ["dexGenFilter", "dexSizeFilter", "dexModeFilter"].forEach(id => { document.getElementById(id).onchange = renderPokedex; });
 document.getElementById("dexSearchInput").oninput = renderPokedex;
 
@@ -1560,31 +1644,32 @@ if (sbHpSel) {
 
 document.getElementById("btnStart").onclick = () => {
   if (battle.running || !battle.enemyBoard.length || !guardAction("전투 시작")) return;
-  battle.time = 0; battle.riftActive = false; battle.stats = {}; battle.lastEventAt = {};
+  battle.time = 0; battle.riftWarned = false; battle.riftActive = false; battle.riftTickTimer = 0; battle.riftTickCount = 0; battle.riftTimeoutWin = false; battle.stats = {}; battle.lastEventAt = {};
   battle.playerMaxHp = computePlayerMaxHp();
   if (runState.mode === "sandbox") battle.enemyMaxHp = computeEnemyMaxHp("pvp");
   battle.playerHp = battle.playerMaxHp; battle.enemyHp = battle.enemyMaxHp;
   battle.playerShield = 0; battle.enemyShield = 0;
   battle.playerBurn = 0; battle.enemyBurn = 0;
   battle.playerPoison = 0; battle.enemyPoison = 0;
-  battle.burnTickTimer = 0; battle.poisonTickTimer = 0; battle.leftoversTimer = 0;
-  battle.chaosCount = { player: 0, enemy: 0 };
+  battle.burnTickTimer = 0; battle.poisonTickTimer = 0; battle.leftoversTimer = { player: 0, enemy: 0 }; battle.pendingActions = [];
+  battle.pendingActions = [];
   battle.reviveOrbUsed = { player: false, enemy: false };
   battle.focusSashUsed = { player: false, enemy: false };
   [...battle.playerBoard, ...battle.enemyBoard].forEach(u => {
     u.progress = 0; u.rankBonusDmg = 0; u.rankBonusShield = 0; u.rankBonusHeal = 0;
     u.castsThisBattle = 0; u.destroyed = false; u.ammo = u.maxAmmo;
     u.hasteTimer = 0; u.freezeTimer = 0; u.paralyzeTimer = 0; u.confusionStacks = 0;
-    u.lastDelta = null;
+    u.lungeUntil = 0; u.critFlashUntil = 0; u.lastDelta = null;
     battle.stats[u.uid] = { name: u.name, side: u.side, dmg: 0, heal: 0, shield: 0, casts: 0, crits: 0 };
   });
-  battle.playerWeather = "none"; battle.playerWeatherLeft = 0;
-  battle.enemyWeather = "none"; battle.enemyWeatherLeft = 0;
+  battle.weather = "none"; battle.weatherLeft = 0;
+  battle.pendingActions = [];
+  battle.leftoversTimer = { player: 0, enemy: 0 };
   applyStartOfBattlePassives();
   battle.running = true; battle.paused = false; lastTs = 0; renderAll(); rafId = requestAnimationFrame(loop);
 };
 document.getElementById("btnPause").onclick = () => { battle.paused = !battle.paused; renderAll(); };
-document.getElementById("btnReset").onclick = () => { cancelAnimationFrame(rafId); battle.running = false; runState.started = false; renderAll(); };
+document.getElementById("btnReset").onclick = () => { cancelAnimationFrame(rafId); battle.running = false; battle.pendingActions = []; runState.started = false; renderAll(); };
 document.getElementById("btnRecap").onclick = openRecap;
 document.getElementById("btnClearLog").onclick = () => { battle.logs = []; renderLog(); };
 document.querySelectorAll("#logFilters input[type=checkbox]").forEach(cb => { cb.onchange = renderLog; });

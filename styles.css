@@ -910,3 +910,107 @@ select option, select optgroup {
   color: var(--muted);
   line-height: 1.45;
 }
+
+/* v0.6.1 Compact Keyword Chips & Dedicated Glossary Dialog */
+.kw-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+  align-items: center;
+}
+.kw-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(192, 132, 252, 0.14);
+  border: 1px solid rgba(192, 132, 252, 0.42);
+  color: #e9d5ff;
+}
+.kw-chip.legend {
+  background: rgba(255, 107, 74, 0.16);
+  border-color: rgba(255, 107, 74, 0.55);
+  color: #fed7aa;
+}
+button.kw-chip {
+  cursor: pointer;
+  padding: 2px 9px;
+}
+button.kw-chip:hover {
+  border-color: var(--gold);
+  color: #fef08a;
+}
+.tt-kw-hint {
+  margin-top: 5px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.glossary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+  max-height: 64vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.glossary-card {
+  background: linear-gradient(180deg, #1d273e, #121828);
+  border: 1px solid #324463;
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.glossary-card.highlight {
+  border-color: var(--gold);
+  box-shadow: 0 0 18px rgba(247, 201, 72, 0.32);
+  background: linear-gradient(180deg, #2a3552, #151e31);
+}
+.glossary-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.glossary-head strong {
+  font-size: 14px;
+  color: #fef9c3;
+}
+.glossary-target {
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #bae6fd;
+}
+.glossary-desc {
+  font-size: 12px;
+  line-height: 1.55;
+  color: #dbe4f3;
+}
+
+.rift.warn {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: #fbbf24;
+  color: #fef08a;
+}
+
+/* v0.7 Tera & Effective Stat Pills */
+.sp-pill.tera {
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.24), rgba(168, 85, 247, 0.24));
+  color: #fef08a;
+  border: 1px solid rgba(250, 204, 21, 0.6);
+  font-family: var(--font-body);
+  font-size: 9px;
+}
+.ist-pill.tera {
+  border-color: rgba(250, 204, 21, 0.65);
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.16), rgba(168, 85, 247, 0.16));
+  color: #fef08a;
+}

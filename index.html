@@ -20,7 +20,7 @@
         <strong class="logo-ko">포자르</strong>
         <span class="logo-en">POZAAR</span>
       </div>
-      <span class="badge version-badge">v0.3</span>
+      <span class="badge version-badge">v0.6</span>
       <span class="notice">1~4세대 · 비영리 팬 프로젝트</span>
     </div>
     <div class="controls">
@@ -46,11 +46,11 @@
           <span class="eyebrow">GRAND POKÉMON AUTOBATTLER</span>
           <h2>1단계 · 트레이너 및 플레이 모드 선택</h2>
         </div>
-        <span class="muted">1~4세대 38종 · 정식 진화 완비 · 1·2·3칸 전략 배치</span>
+        <span class="muted">1~4세대 48종 · 정식 진화 완비 · 1·2·3칸 전략 배치</span>
       </div>
       <div class="mode-switch-row">
         <button id="modeJourneyBtn" class="mode-btn active" type="button">
-          <strong>⚔️ 여정 모드 (v0.3)</strong>
+          <strong>⚔️ 여정 모드 (v0.6)</strong>
           <span>무결성 검증 · 체크섬 세이브 · 바자르식 상점 루프</span>
         </button>
         <button id="modeSandboxBtn" class="mode-btn" type="button">
@@ -79,7 +79,7 @@
             <span class="hud-pill">Lv.<strong id="levelText">1</strong> (EXP <strong id="expText">0/3</strong>)</span>
             <span class="hud-pill">승리 <strong id="winsText">0</strong> / 10</span>
             <span class="hud-pill prestige-pill">프레스티지 <strong id="hpPrestigeText">20</strong></span>
-            <span class="hud-pill gold-pill">골드 <strong id="goldText">12</strong>G</span>
+            <span class="hud-pill gold-pill">골드 <strong id="goldText">12</strong>G (<span id="incomeText">+6G/일</span>)</span>
           </div>
           <div class="hud-actions">
             <button id="btnUpgradeChoice" class="primary hidden">강화 선택지 열기</button>
@@ -101,7 +101,7 @@
           </select>
           <button id="btnSandboxAddUnit" type="button">+ 아군 배치</button>
           <button id="btnSandboxAddEnemy" type="button">+ 상대 배치</button>
-          <button id="btnSandboxClearEnemy" type="button">상대 비우기</button>
+          <select id="sandboxHpSelect" aria-label="테스트 HP"><option value="500">HP 500</option><option value="1200" selected>HP 1200</option><option value="2000">HP 2000</option></select><button id="btnSandboxClearEnemy" type="button">상대 비우기</button>
         </div>
 
         <div id="encounterBar" class="encounter-bar"></div>
@@ -208,7 +208,7 @@
     <div class="panel-head">
       <div>
         <span class="eyebrow">POZAAR ENCYCLOPEDIA</span>
-        <h3 style="margin:2px 0 0;">포켓몬 도감 (1~4세대 · 38종)</h3>
+        <h3 style="margin:2px 0 0;">포켓몬 도감 (1~4세대 · 48종)</h3>
       </div>
       <form method="dialog"><button>닫기 ✕</button></form>
     </div>

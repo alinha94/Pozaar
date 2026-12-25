@@ -861,3 +861,52 @@ select option, select optgroup {
   font-size: 11px;
   line-height: 1.45;
 }
+
+.legendary-lock-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: rgba(255, 107, 74, 0.16);
+  border: 1px solid var(--legendary);
+  color: #fed7aa;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* v0.6 Confusion, Choice Modal & Second Chance */
+.sp-pill.conf { background: rgba(232, 121, 249, 0.22); color: #f5d0fe; border: 1px solid rgba(232, 121, 249, 0.5); }
+.ist-pill.conf { border-color: rgba(232, 121, 249, 0.55); color: #f5d0fe; }
+.unit-card.status-confused { box-shadow: 0 0 0 2px rgba(232, 121, 249, 0.78), 0 0 14px rgba(232, 121, 249, 0.3); }
+.choice-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+  margin: 14px 0 4px;
+}
+.choice-card-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #1f2b44, #131c2e);
+  border: 1.5px solid var(--brass-dim);
+  text-align: left;
+}
+.choice-card-btn:hover:not(:disabled) {
+  border-color: var(--gold);
+  transform: translateY(-2px);
+}
+.choice-card-btn strong {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 400;
+  color: #fef9c3;
+}
+.choice-card-btn span {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
